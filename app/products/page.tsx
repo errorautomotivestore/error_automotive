@@ -1,0 +1,55 @@
+"use client";
+
+import React, { Suspense } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ChevronRight } from "lucide-react";
+import { useStore } from "@/components/providers/StoreProvider";
+import { CatalogBrowser } from "@/components/store/CatalogBrowser";
+
+function ProductsContent() {
+  const searchParams = useSearchParams();
+  const categoryParam = searchParams.get("category") || "all";
+  const { categories } = useStore();
+  const activeCat = categories.find((c) => c.slug === categoryParam);
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-5 px-3 pt-4 pb-12 sm:px-6 sm:pt-6">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-400">
+        <Link href="/" className="hover:text-white">
+          Home
+        </Link>
+        <ChevronRight className="h-3.5 w-3.5" />
+        <Link href="/products" className="hover:text-white">
+          Products
+        </Link>
+        {activeCat && (
+          <>
+            <ChevronRight className="h-3.5 w-3.5" />
+            <span className="font-semibold text-white">{activeCat.name}</span>
+          </>
+        )}
+      </nav>
+
+      <CatalogBrowser
+        initialCategorySlug={categoryParam}
+        showCategoryStrip
+        syncUrl
+      />
+    </div>
+  );
+}
+
+export default function ProductsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-7xl px-4 py-12 text-sm text-slate-400">
+          Loading catalog...
+        </div>
+      }
+    >
+      <ProductsContent />
+    </Suspense>
+  );
+}

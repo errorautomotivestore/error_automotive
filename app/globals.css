@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: var(--font-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
+  --color-asphalt: #090b0e;
+  --color-gunmetal: #13171f;
+  --color-borderline: #222834;
+  --color-racing: #ef4444;
+  --color-amberhead: #f59e0b;
+}
+
+@layer base {
+  html {
+    background-color: #090b0e;
+    color: #f8fafc;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: #090b0e;
+    color: #f8fafc;
+    font-family: var(--font-inter), "Inter", system-ui, sans-serif;
+    overflow-x: clip;
+    min-height: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+  }
+
+  /* iOS Safari auto-zoom prevention: strictly >= 16px on all inputs/selects */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes ticker-slide {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  88% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
