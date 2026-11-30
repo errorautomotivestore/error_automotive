@@ -364,6 +364,73 @@ export async function saveProduct(product: Product): Promise<Product[]> {
   return updatedList;
 }
 
+export async function deleteProductById(productId: string): Promise<Product[]> {
+  const current = readLocalProducts();
+  const target = current.find((p) => p.id === productId);
+  const updatedList = current.filter((p) => p.id !== productId);
+  writeLocalProducts(updatedList);
+
+  const supabase = getSupabaseClient();
+  if (supabase && target) {
+    try {
+      await supabase.from("products").delete().eq("slug", target.slug);
+    } catch {
+      // Already deleted locally
+    }
+  }
+  return updatedList;
+}
+
+function compressImageToDataUrl(file: File, maxWidth = 1000, quality = 0.82): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image"));
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function uploadProductImage(file: File): Promise<string> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    try {
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const filePath = `products/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const { error } = await supabase.storage
+        .from("product-images")
+        .upload(filePath, file, { cacheControl: "3600", upsert: false });
+      if (!error) {
+        const { data } = supabase.storage.from("product-images").getPublicUrl(filePath);
+        if (data?.publicUrl) {
+          return data.publicUrl;
+        }
+      }
+    } catch {
+      // Fall back to compressed local data URL
+    }
+  }
+  return compressImageToDataUrl(file);
+}
+
 export async function fetchOrders(): Promise<Order[]> {
   const supabase = getSupabaseClient();
   if (supabase) {

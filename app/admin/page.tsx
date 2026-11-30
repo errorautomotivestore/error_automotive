@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ArrowUp,
   Edit3,
   FolderPlus,
+  ImagePlus,
   Layers,
   Lock,
   Package,
@@ -13,10 +15,12 @@ import {
   ShieldCheck,
   ShoppingCart,
   Trash2,
+  X,
   Zap,
 } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
+import { uploadProductImage } from "@/lib/data-service";
 import { formatInr, slugifyText, storeConfig } from "@/lib/store-config";
 import { CategoryItem, OrderStatus, Product } from "@/lib/types";
 
@@ -34,17 +38,20 @@ export default function AdminDashboardPage() {
     products,
     orders,
     upsertProduct,
+    removeProduct,
     upsertCategory,
     removeCategory,
     changeOrderStatus,
+    showToast,
   } = useStore();
 
   const [unlocked, setUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState("");
   const [activeTab, setActiveTab] = useState<"orders" | "products" | "categories">(
-    "orders"
+    "products"
   );
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Product Editor Sheet State
   const [editorOpen, setEditorOpen] = useState(false);
@@ -59,6 +66,11 @@ export default function AdminDashboardPage() {
   const [description, setDescription] = useState("");
   const [stockCount, setStockCount] = useState("25");
   const [isFlashDeal, setIsFlashDeal] = useState(false);
+  const [variantsText, setVariantsText] = useState("");
+  const [productImages, setProductImages] = useState<string[]>([]);
+  const [imageUrlInput, setImageUrlInput] = useState("");
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Category Form State
   const [newCatName, setNewCatName] = useState("");
@@ -90,10 +102,11 @@ export default function AdminDashboardPage() {
   };
 
   const openNewProduct = () => {
+    const defaultCat = categories[0];
     setEditingId(null);
     setName("");
     setSku(`ERR-NEW-${Math.floor(100 + Math.random() * 900)}`);
-    setCategorySlug(categories[0]?.slug || "body-kits-exterior");
+    setCategorySlug(defaultCat?.slug || "body-kits-exterior");
     setMrpInr("4999");
     setSalePriceInr("3299");
     setDescription(
@@ -101,6 +114,9 @@ export default function AdminDashboardPage() {
     );
     setStockCount("20");
     setIsFlashDeal(false);
+    setVariantsText("Gloss Black, Carbon Look");
+    setProductImages([]);
+    setImageUrlInput("");
     setEditorOpen(true);
   };
 
@@ -114,7 +130,50 @@ export default function AdminDashboardPage() {
     setDescription(p.description);
     setStockCount(String(p.stockCount));
     setIsFlashDeal(p.isFlashDeal);
+    setVariantsText(p.variants.map((v) => v.label).join(", "));
+    setProductImages(p.images || []);
+    setImageUrlInput("");
     setEditorOpen(true);
+  };
+
+  const handleFilesSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    setUploadingImages(true);
+    try {
+      const uploadedUrls = await Promise.all(
+        files.map((file) => uploadProductImage(file))
+      );
+      setProductImages((prev) => [...prev, ...uploadedUrls]);
+      showToast(`Added ${uploadedUrls.length} image(s)`);
+    } catch {
+      showToast("Could not process one or more images");
+    } finally {
+      setUploadingImages(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleAddImageUrl = () => {
+    const trimmed = imageUrlInput.trim();
+    if (!trimmed) return;
+    setProductImages((prev) => [...prev, trimmed]);
+    setImageUrlInput("");
+  };
+
+  const handleSetCoverImage = (idx: number) => {
+    setProductImages((prev) => {
+      if (idx <= 0 || idx >= prev.length) return prev;
+      const picked = prev[idx];
+      return [picked, ...prev.filter((_, i) => i !== idx)];
+    });
+  };
+
+  const handleRemoveImage = (idx: number) => {
+    setProductImages((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -124,6 +183,27 @@ export default function AdminDashboardPage() {
     const existing = editingId ? products.find((p) => p.id === editingId) : null;
     const chosenCat =
       categories.find((c) => c.slug === categorySlug) || categories[0];
+
+    const finalImages =
+      productImages.length > 0
+        ? productImages
+        : [chosenCat?.image || "/products/splitter.jpg"];
+
+    const parsedVariants = variantsText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((label, idx) => {
+        const prevMatch = existing?.variants.find((v) => v.label === label);
+        return (
+          prevMatch || {
+            id: `v-${idx + 1}`,
+            label,
+            group: "Finish" as const,
+            inStock: true,
+          }
+        );
+      });
 
     const payload: Product = {
       id: existing?.id || `prod-${Date.now()}`,
@@ -137,12 +217,11 @@ export default function AdminDashboardPage() {
       description: description.trim(),
       mrpInr: Math.max(0, Number(mrpInr) || 0),
       salePriceInr: Math.max(0, Number(salePriceInr) || 0),
-      images: existing?.images?.length
-        ? existing.images
-        : [chosenCat?.image || "/products/splitter.jpg"],
-      variants: existing?.variants?.length
-        ? existing.variants
-        : [{ id: "v-1", label: "Standard Spec", group: "Finish", inStock: true }],
+      images: finalImages,
+      variants:
+        parsedVariants.length > 0
+          ? parsedVariants
+          : [{ id: "v-1", label: "Standard Spec", group: "Finish", inStock: true }],
       isFlashDeal,
       flashDealEndsAt: isFlashDeal
         ? new Date(Date.now() + 18 * 3600 * 1000).toISOString()
@@ -186,10 +265,10 @@ export default function AdminDashboardPage() {
             <Lock className="h-7 w-7" />
           </div>
           <h1 className="font-display text-xl font-extrabold text-white">
-            ERROR AUTOMOTIVE Admin
+            Error Automotive Admin
           </h1>
           <p className="mt-1 text-xs text-slate-400">
-            Inventory, Categories &amp; Order Management Console
+            Products, Multi-Image Gallery, Categories &amp; Orders
           </p>
 
           <form onSubmit={handleUnlock} className="mt-5 space-y-3 text-left">
@@ -240,7 +319,7 @@ export default function AdminDashboardPage() {
               Store Admin Console
             </h1>
             <p className="text-xs text-slate-400">
-              Manage orders, categories, products &amp; flash drops
+              Add, edit &amp; delete products with multi-image galleries
             </p>
           </div>
         </div>
@@ -287,19 +366,6 @@ export default function AdminDashboardPage() {
       <div className="flex flex-wrap gap-2 border-b border-[#222834] pb-3">
         <button
           type="button"
-          onClick={() => setActiveTab("orders")}
-          className={`flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-xs font-bold transition ${
-            activeTab === "orders"
-              ? "bg-[#EF4444] text-white"
-              : "border border-[#222834] bg-[#13171F] text-slate-300"
-          }`}
-        >
-          <ShoppingCart className="h-4 w-4" />
-          <span>Orders ({orders.length})</span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => setActiveTab("products")}
           className={`flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-xs font-bold transition ${
             activeTab === "products"
@@ -309,6 +375,19 @@ export default function AdminDashboardPage() {
         >
           <Package className="h-4 w-4" />
           <span>Products ({products.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("orders")}
+          className={`flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-xs font-bold transition ${
+            activeTab === "orders"
+              ? "bg-[#EF4444] text-white"
+              : "border border-[#222834] bg-[#13171F] text-slate-300"
+          }`}
+        >
+          <ShoppingCart className="h-4 w-4" />
+          <span>Orders ({orders.length})</span>
         </button>
 
         <button
@@ -393,11 +472,19 @@ export default function AdminDashboardPage() {
               key={product.id}
               className="flex gap-3 rounded-xl border border-[#222834] bg-[#13171F] p-3.5"
             >
-              <img
-                src={product.images[0] || "/logo.png"}
-                alt={product.name}
-                className="h-20 w-20 shrink-0 rounded-lg border border-[#222834] bg-[#090B0E] object-cover"
-              />
+              <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-[#222834] bg-[#090B0E]">
+                <img
+                  src={product.images[0] || "/logo.png"}
+                  alt={product.name}
+                  className="h-full w-full object-cover"
+                />
+                {product.images.length > 1 && (
+                  <span className="tabular-nums absolute right-1 bottom-1 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    +{product.images.length - 1}
+                  </span>
+                )}
+              </div>
+
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -408,14 +495,39 @@ export default function AdminDashboardPage() {
                       {product.sku} • {product.category}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openEditProduct(product)}
-                    aria-label={`Edit ${product.name}`}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#222834] bg-[#090B0E] text-slate-300 hover:border-[#EF4444] hover:text-white"
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditProduct(product)}
+                      aria-label={`Edit ${product.name}`}
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#222834] bg-[#090B0E] text-slate-300 hover:border-[#EF4444] hover:text-white"
+                    >
+                      <Edit3 className="h-4 w-4" />
+                    </button>
+
+                    {confirmDeleteId === product.id ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await removeProduct(product.id);
+                          setConfirmDeleteId(null);
+                        }}
+                        className="min-h-[40px] rounded-lg bg-[#EF4444] px-2.5 text-[11px] font-bold text-white"
+                      >
+                        Confirm
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(product.id)}
+                        aria-label={`Delete ${product.name}`}
+                        className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#222834] bg-[#090B0E] text-slate-400 hover:border-[#EF4444] hover:text-[#EF4444]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -427,6 +539,9 @@ export default function AdminDashboardPage() {
                   </span>
                   <span className="rounded-md border border-[#222834] bg-[#090B0E] px-2 py-0.5 text-[11px] text-slate-300">
                     Stock: {product.stockCount}
+                  </span>
+                  <span className="rounded-md border border-[#222834] bg-[#090B0E] px-2 py-0.5 text-[11px] text-slate-300">
+                    {product.images.length} photo{product.images.length === 1 ? "" : "s"}
                   </span>
                 </div>
 
@@ -543,15 +658,104 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* Product Add/Edit Sheet */}
+      {/* Product Add/Edit Sheet with Multi-Image Manager */}
       <ResponsiveSheet
         open={editorOpen}
         onClose={() => setEditorOpen(false)}
         title={editingId ? "Edit Product" : "Add New Product"}
-        subtitle="Assign category, pricing & flash deal status"
+        subtitle="Upload multiple photos, set pricing & category"
         desktopMode="drawer"
       >
         <form onSubmit={handleSaveProduct} className="space-y-4">
+          {/* Multi-Image Gallery Manager */}
+          <div className="space-y-2.5 rounded-xl border border-[#222834] bg-[#090B0E] p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold text-white">
+                Product Photos ({productImages.length})
+              </p>
+              <button
+                type="button"
+                disabled={uploadingImages}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#EF4444]/15 px-3 text-xs font-bold text-[#EF4444] hover:bg-[#EF4444]/25 disabled:opacity-50"
+              >
+                <ImagePlus className="h-4 w-4" />
+                <span>{uploadingImages ? "Adding..." : "Upload Photos"}</span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleFilesSelected}
+                className="hidden"
+              />
+            </div>
+
+            {productImages.length > 0 ? (
+              <div className="grid grid-cols-3 gap-2">
+                {productImages.map((imgUrl, idx) => (
+                  <div
+                    key={`${imgUrl.slice(0, 32)}-${idx}`}
+                    className="group relative aspect-square overflow-hidden rounded-lg border border-[#222834] bg-[#13171F]"
+                  >
+                    <img
+                      src={imgUrl}
+                      alt={`Product photo ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                    {idx === 0 && (
+                      <span className="absolute top-1 left-1 rounded bg-[#EF4444] px-1.5 py-0.5 text-[9px] font-bold text-white">
+                        COVER
+                      </span>
+                    )}
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleSetCoverImage(idx)}
+                        title="Set as Cover"
+                        aria-label="Set as Cover"
+                        className="absolute bottom-1 left-1 flex h-7 items-center gap-0.5 rounded bg-black/80 px-1.5 text-[10px] font-bold text-[#F59E0B] hover:bg-black"
+                      >
+                        <ArrowUp className="h-3 w-3" /> Cover
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveImage(idx)}
+                      aria-label={`Remove photo ${idx + 1}`}
+                      className="absolute top-1 right-1 flex h-7 w-7 items-center justify-center rounded-md bg-black/80 text-white hover:bg-[#EF4444]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="py-2 text-center text-[11px] text-slate-500">
+                Upload 1 or more photos from your phone/PC or paste an image URL below.
+              </p>
+            )}
+
+            {/* Paste Image URL */}
+            <div className="flex gap-2 pt-1">
+              <input
+                type="url"
+                value={imageUrlInput}
+                onChange={(e) => setImageUrlInput(e.target.value)}
+                placeholder="Or paste image URL (https://...)"
+                className="min-h-[42px] flex-1 rounded-lg border border-[#222834] bg-[#13171F] px-3 text-base text-white placeholder:text-slate-500 focus:border-[#EF4444] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleAddImageUrl}
+                className="min-h-[42px] rounded-lg border border-[#222834] bg-[#13171F] px-3 text-xs font-bold text-slate-200 hover:border-slate-500"
+              >
+                Add URL
+              </button>
+            </div>
+          </div>
+
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-300">
               Product Name *
@@ -640,6 +844,19 @@ export default function AdminDashboardPage() {
 
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-300">
+              Variants (comma-separated)
+            </label>
+            <input
+              type="text"
+              value={variantsText}
+              onChange={(e) => setVariantsText(e.target.value)}
+              placeholder="e.g. Gloss Black, Carbon Look, Red Lip"
+              className="min-h-[44px] w-full rounded-xl border border-[#222834] bg-[#090B0E] px-3 text-base text-white placeholder:text-slate-500 focus:border-[#EF4444] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-300">
               Description
             </label>
             <textarea
@@ -667,7 +884,8 @@ export default function AdminDashboardPage() {
 
           <button
             type="submit"
-            className="min-h-[48px] w-full rounded-xl bg-[#EF4444] text-sm font-extrabold text-white hover:bg-red-600"
+            disabled={uploadingImages}
+            className="min-h-[48px] w-full rounded-xl bg-[#EF4444] text-sm font-extrabold text-white hover:bg-red-600 disabled:opacity-50"
           >
             {editingId ? "Save Changes" : "Publish Product"}
           </button>

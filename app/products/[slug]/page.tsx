@@ -223,6 +223,29 @@ export default function ProductDetailPage({
               </div>
             )}
           </div>
+
+          {product.images.length > 1 && (
+            <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none">
+              {product.images.map((img, idx) => (
+                <button
+                  key={`${img.slice(0, 24)}-thumb-${idx}`}
+                  type="button"
+                  onClick={() => scrollToSlide(idx)}
+                  className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border transition ${
+                    activeSlide === idx
+                      ? "border-[#EF4444] ring-1 ring-[#EF4444]"
+                      : "border-[#222834] opacity-70 hover:opacity-100"
+                  }`}
+                >
+                  <img
+                    src={img}
+                    alt={`${product.name} thumbnail ${idx + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Right: Product Info, Variants, Pincode Checker, Unboxing Callout */}

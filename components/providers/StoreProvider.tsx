@@ -11,6 +11,7 @@ import React, {
 import {
   createOrder,
   deleteCategoryById,
+  deleteProductById,
   fetchCategories,
   fetchOrders,
   fetchProducts,
@@ -70,6 +71,7 @@ interface StoreContextValue {
   removeCoupon: () => void;
   placeOrder: (order: Order) => Promise<Order>;
   upsertProduct: (product: Product) => Promise<void>;
+  removeProduct: (productId: string) => Promise<void>;
   upsertCategory: (category: CategoryItem) => Promise<void>;
   removeCategory: (categoryId: string) => Promise<void>;
   changeOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
@@ -280,6 +282,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
+  const removeProduct = useCallback(
+    async (productId: string) => {
+      const updated = await deleteProductById(productId);
+      setProducts(updated);
+      showToast("Product deleted");
+    },
+    [showToast]
+  );
+
   const upsertCategory = useCallback(
     async (category: CategoryItem) => {
       const updated = await saveCategory(category);
@@ -342,6 +353,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         removeCoupon,
         placeOrder,
         upsertProduct,
+        removeProduct,
         upsertCategory,
         removeCategory,
         changeOrderStatus,

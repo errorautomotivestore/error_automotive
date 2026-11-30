@@ -96,4 +96,18 @@ create policy "Update orders (restrict in production)" on public.orders
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on public.categories to anon, authenticated;
 grant select, insert, update, delete on public.products to anon, authenticated;
-grant select, insert, update on public.orders to anon, authenticated;
+grant select, insert, update, delete on public.orders to anon, authenticated;
+
+-- Optional Supabase Storage bucket for Admin multi-image product uploads
+insert into storage.buckets (id, name, public)
+values ('product-images', 'product-images', true)
+on conflict (id) do nothing;
+
+create policy "Public read product images" on storage.objects
+  for select using (bucket_id = 'product-images');
+
+create policy "Upload product images (restrict in production)" on storage.objects
+  for insert with check (bucket_id = 'product-images');
+
+create policy "Delete product images (restrict in production)" on storage.objects
+  for delete using (bucket_id = 'product-images');
