@@ -5,7 +5,6 @@ import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { MobileBottomBar } from "@/components/layout/MobileBottomBar";
 import { StoreProvider } from "@/components/providers/StoreProvider";
-import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { ServiceWorkerRegistrar } from "@/components/pwa/ServiceWorkerRegistrar";
 import { FilterSheet } from "@/components/store/FilterSheet";
 import { storeConfig } from "@/lib/store-config";
@@ -65,7 +64,6 @@ export default function RootLayout({
       <body className="bg-[#090B0E] text-slate-100 antialiased selection:bg-[#EF4444] selection:text-white">
         <StoreProvider>
           <ServiceWorkerRegistrar />
-          <InstallPrompt />
           <Header />
           <main className="min-h-[70dvh] pb-20 md:pb-0">{children}</main>
           <Footer />

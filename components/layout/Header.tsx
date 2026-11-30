@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Grid2x2, Search, ShieldCheck, ShoppingBag, X } from "lucide-react";
+import { Menu, Search, ShoppingBag, X } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import { storeConfig } from "@/lib/store-config";
 
@@ -52,20 +52,20 @@ export function Header() {
         {/* Instant Live Search (Desktop & Tablet) */}
         <div className="hidden flex-1 md:block">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search products or SKU (e.g. Splitter, Tail Lamp, ERR-KIT-001)..."
-              className="min-h-[44px] w-full rounded-xl bg-[#141820] pr-10 pl-10 text-base text-white placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[#EF4444]"
+              placeholder="Search products or SKU..."
+              className="min-h-[44px] w-full rounded-md bg-[#12151C] pr-10 pl-10 text-base text-white placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-white/25"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
                 aria-label="Clear search"
-                className="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:text-white"
+                className="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center text-slate-400 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -74,42 +74,41 @@ export function Header() {
         </div>
 
         {/* Right Controls */}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1 sm:gap-3">
           <Link
             href="/products"
-            className="hidden min-h-[44px] items-center gap-1.5 rounded-xl bg-[#141820] px-3.5 text-xs font-semibold text-slate-200 transition hover:bg-[#1C222D] hover:text-white md:inline-flex"
+            className="hidden min-h-[44px] items-center px-2.5 text-xs font-medium tracking-wide text-slate-300 transition hover:text-white md:inline-flex"
           >
-            <Grid2x2 className="h-4 w-4 text-[#F59E0B]" />
-            <span>Catalog</span>
+            Catalog
           </Link>
-
-          <button
-            type="button"
-            onClick={() => setIsFilterOpen(true)}
-            className="flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#141820] px-3.5 text-xs font-semibold text-slate-200 transition hover:bg-[#1C222D] md:hidden"
-          >
-            <Grid2x2 className="h-4 w-4 text-[#F59E0B]" />
-            <span>Categories</span>
-          </button>
 
           <Link
             href="/admin"
-            className="hidden min-h-[44px] items-center gap-1.5 rounded-xl bg-[#141820] px-3.5 text-xs font-semibold text-slate-300 transition hover:bg-[#1C222D] hover:text-white sm:inline-flex"
+            className="hidden min-h-[44px] items-center px-2.5 text-xs font-medium tracking-wide text-slate-400 transition hover:text-white sm:inline-flex"
           >
-            <ShieldCheck className="h-4 w-4 text-[#EF4444]" />
-            <span>Admin</span>
+            Admin
           </Link>
+
+          {/* Clean Minimal Mobile Menu / Categories Trigger */}
+          <button
+            type="button"
+            onClick={() => setIsFilterOpen(true)}
+            aria-label="Open categories and filters"
+            className="flex h-11 w-11 items-center justify-center rounded-md text-slate-200 transition hover:text-white md:hidden"
+          >
+            <Menu className="h-6 w-6" />
+          </button>
 
           {/* Desktop Cart Trigger */}
           <button
             type="button"
             onClick={() => setIsCartOpen(true)}
-            className="relative hidden min-h-[44px] items-center gap-2 rounded-xl bg-[#EF4444] px-4 text-xs font-bold text-white transition hover:bg-red-600 md:inline-flex"
+            className="relative hidden min-h-[42px] items-center gap-2 rounded-md border border-white/15 bg-transparent px-3.5 text-xs font-semibold text-white transition hover:border-white/40 md:inline-flex"
           >
             <ShoppingBag className="h-4 w-4" />
-            <span>Cart</span>
-            <span className="tabular-nums rounded-full bg-black/30 px-2 py-0.5 text-[11px]">
-              {totalItems}
+            <span>Bag</span>
+            <span className="tabular-nums text-xs text-slate-300">
+              ({totalItems})
             </span>
           </button>
         </div>
@@ -118,20 +117,20 @@ export function Header() {
       {/* Mobile Search Bar */}
       <div className="px-3 pb-2.5 md:hidden">
         <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
             placeholder="Search products or SKU..."
-            className="min-h-[44px] w-full rounded-xl bg-[#141820] pr-10 pl-9 text-base text-white placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[#EF4444]"
+            className="min-h-[44px] w-full rounded-md bg-[#12151C] pr-10 pl-9 text-base text-white placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-white/25"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
               aria-label="Clear mobile search"
-              className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:text-white"
+              className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center text-slate-400 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>

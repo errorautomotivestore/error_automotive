@@ -91,3 +91,9 @@ create policy "Read and update orders (restrict in production)" on public.orders
 
 create policy "Update orders (restrict in production)" on public.orders
   for update using (true) with check (true);
+
+-- Explicit privileges required for Supabase PostgREST (anon / authenticated roles)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.categories to anon, authenticated;
+grant select, insert, update, delete on public.products to anon, authenticated;
+grant select, insert, update on public.orders to anon, authenticated;

@@ -114,10 +114,10 @@ export function CatalogBrowser({
             <button
               type="button"
               onClick={() => handleCategorySelect("all")}
-              className={`min-h-[40px] shrink-0 rounded-lg px-3.5 text-xs font-semibold transition ${
+              className={`min-h-[38px] shrink-0 rounded-md px-3 text-xs font-medium transition ${
                 selectedCategorySlug === "all"
-                  ? "bg-[#EF4444] text-white"
-                  : "bg-[#141820] text-slate-300 hover:bg-[#1C222D] hover:text-white"
+                  ? "bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/35"
+                  : "text-slate-400 hover:text-white"
               }`}
             >
               All Products
@@ -130,10 +130,10 @@ export function CatalogBrowser({
                   key={cat.id}
                   type="button"
                   onClick={() => handleCategorySelect(cat.slug)}
-                  className={`min-h-[40px] shrink-0 rounded-lg px-3.5 text-xs font-semibold transition ${
+                  className={`min-h-[38px] shrink-0 rounded-md px-3 text-xs font-medium transition ${
                     active
-                      ? "bg-[#EF4444] text-white"
-                      : "bg-[#141820] text-slate-300 hover:bg-[#1C222D] hover:text-white"
+                      ? "bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/35"
+                      : "text-slate-400 hover:text-white"
                   }`}
                 >
                   {cat.name}
@@ -163,7 +163,7 @@ export function CatalogBrowser({
             aria-label="Sort products"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
-            className="min-h-[44px] rounded-lg bg-[#141820] px-3 text-base font-medium text-white focus:outline-none focus:ring-1 focus:ring-[#EF4444]"
+            className="min-h-[44px] rounded-md border border-white/10 bg-[#0E1116] px-3 text-base font-medium text-white focus:border-white/30 focus:outline-none"
           >
             <option value="featured">Sort: Featured</option>
             <option value="price-asc">Price: Low to High</option>
@@ -174,23 +174,23 @@ export function CatalogBrowser({
           <button
             type="button"
             onClick={() => setFlashOnly(!flashOnly)}
-            className={`flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+            className={`flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition ${
               flashOnly
-                ? "bg-[#F59E0B]/20 text-[#F59E0B]"
-                : "bg-[#141820] text-slate-300 hover:text-white"
+                ? "border-[#EF4444]/60 bg-[#EF4444]/15 text-[#EF4444]"
+                : "border-white/10 bg-transparent text-slate-300 hover:text-white"
             }`}
           >
-            <Flame className="h-4 w-4" />
+            <Flame className="h-3.5 w-3.5" />
             <span>On Sale</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsFilterOpen(true)}
-            className="flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#141820] px-3 text-xs font-semibold text-white md:hidden"
+            className="flex min-h-[44px] items-center gap-1.5 rounded-md border border-white/10 bg-transparent px-3 text-xs font-medium text-slate-200 hover:border-white/30 md:hidden"
           >
-            <SlidersHorizontal className="h-4 w-4 text-[#EF4444]" />
-            <span>More</span>
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>Filter</span>
           </button>
         </div>
       </div>

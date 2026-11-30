@@ -72,7 +72,7 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
           onClick={() => addToCart(product, product.variants[0]?.label)}
           className="mt-auto pt-2.5"
         >
-          <span className="flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#161A22] px-3 text-xs font-semibold text-white transition hover:bg-[#EF4444] active:scale-[0.99]">
+          <span className="flex min-h-[42px] w-full items-center justify-center rounded-md border border-white/10 bg-transparent px-3 text-xs font-medium text-slate-100 transition hover:border-[#EF4444]/50 hover:bg-[#EF4444]/15 hover:text-[#EF4444] active:scale-[0.99]">
             {compact ? "Quick Add" : "Add to Bag"}
           </span>
         </button>

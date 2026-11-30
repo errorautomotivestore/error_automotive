@@ -308,9 +308,20 @@ export async function saveCategory(category: CategoryItem): Promise<CategoryItem
 
 export async function deleteCategoryById(categoryId: string): Promise<CategoryItem[]> {
   const current = readLocalCategories();
+  const target = current.find((c) => c.id === categoryId);
   const updated = current.filter((c) => c.id !== categoryId);
-  writeLocalCategories(updated.length > 0 ? updated : DEFAULT_CATEGORIES);
-  return updated.length > 0 ? updated : DEFAULT_CATEGORIES;
+  const next = updated.length > 0 ? updated : DEFAULT_CATEGORIES;
+  writeLocalCategories(next);
+
+  const supabase = getSupabaseClient();
+  if (supabase && target) {
+    try {
+      await supabase.from("categories").delete().eq("slug", target.slug);
+    } catch {
+      // Already deleted locally
+    }
+  }
+  return next;
 }
 
 export async function fetchProducts(): Promise<Product[]> {
