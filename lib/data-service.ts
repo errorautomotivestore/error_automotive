@@ -14,7 +14,249 @@ import {
 const PRODUCTS_STORAGE_KEY = "error_auto_products_v4";
 const CATEGORIES_STORAGE_KEY = "error_auto_categories_v1";
 const ORDERS_STORAGE_KEY = "error_auto_orders_v3";
-const STORIES_STORAGE_KEY = "error_auto_stories_v1";
+const STORIES_STORAGE_KEY = "error_auto_stories_v2";
+const STORIES_EMPTY_MARKER = "error_auto_stories_cleared_v1";
+
+function markStoriesCleared(cleared: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    if (cleared) {
+      window.localStorage.setItem(STORIES_EMPTY_MARKER, "1");
+    } else {
+      window.localStorage.removeItem(STORIES_EMPTY_MARKER);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function readLocalStories(): StoryHighlight[] {
+  if (typeof window === "undefined") return DEFAULT_STORIES;
+  try {
+    if (window.localStorage.getItem(STORIES_EMPTY_MARKER) === "1") {
+      return [];
+    }
+    const raw = window.localStorage.getItem(STORIES_STORAGE_KEY);
+    if (!raw) {
+      window.localStorage.setItem(STORIES_STORAGE_KEY, JSON.stringify(DEFAULT_STORIES));
+      return DEFAULT_STORIES;
+    }
+    const parsed = JSON.parse(raw) as StoryHighlight[];
+    return Array.isArray(parsed) ? parsed : DEFAULT_STORIES;
+  } catch {
+    return DEFAULT_STORIES;
+  }
+}
+
+function writeLocalStories(stories: StoryHighlight[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORIES_STORAGE_KEY, JSON.stringify(stories));
+    markStoriesCleared(stories.length === 0);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function fetchStories(): Promise<StoryHighlight[]> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("stories")
+      .select("*")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false });
+
+    if (!error && data) {
+      if (data.length > 0) {
+        const mapped = (data as DbStoryRow[]).map(mapRowToStory);
+        writeLocalStories(mapped);
+        return mapped;
+      }
+      // If DB has 0 rows: check whether Admin intentionally deleted all rows
+      if (
+        typeof window !== "undefined" &&
+        window.localStorage.getItem(STORIES_EMPTY_MARKER) === "1"
+      ) {
+        return [];
+      }
+    }
+  }
+  return readLocalStories();
+}
+
+export async function saveStory(story: StoryHighlight): Promise<StoryHighlight[]> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    // Check if DB is currently empty and we are editing one of the starter highlights
+    if (!isUuid(story.id) && story.id.startsWith("story-")) {
+      const { count } = await supabase
+        .from("stories")
+        .select("*", { count: "exact", head: true });
+
+      const existingMatch = DEFAULT_STORIES.find((s) => s.id === story.id);
+      if ((count ?? 0) === 0 && existingMatch) {
+        // Seed starter highlights into DB with the Admin's edit applied cleanly
+        const seedRows = DEFAULT_STORIES.map((d) => {
+          const src = d.id === story.id ? story : d;
+          return {
+            title: src.title,
+            badge: src.badge,
+            offer_text: src.offerText,
+            image: src.image,
+            cta_label: src.ctaLabel,
+            cta_href: src.ctaHref,
+            active: src.active,
+            sort_order: src.sortOrder,
+          };
+        });
+        const { data: insertedRows, error: seedErr } = await supabase
+          .from("stories")
+          .insert(seedRows)
+          .select("*");
+        if (seedErr) throw new Error(seedErr.message);
+        const mapped = ((insertedRows || []) as DbStoryRow[])
+          .map(mapRowToStory)
+          .sort((a, b) => a.sortOrder - b.sortOrder);
+        writeLocalStories(mapped);
+        return mapped;
+      }
+    }
+
+    const payload = {
+      ...(isUuid(story.id) ? { id: story.id } : {}),
+      title: story.title,
+      badge: story.badge,
+      offer_text: story.offerText,
+      image: story.image,
+      cta_label: story.ctaLabel,
+      cta_href: story.ctaHref,
+      active: story.active,
+      sort_order: story.sortOrder,
+    };
+
+    const { data, error } = await supabase
+      .from("stories")
+      .upsert(payload)
+      .select("*")
+      .single();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    markStoriesCleared(false);
+    const saved = mapRowToStory(data as DbStoryRow);
+    const { data: allRows } = await supabase
+      .from("stories")
+      .select("*")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false });
+
+    const mapped =
+      allRows && allRows.length > 0
+        ? (allRows as DbStoryRow[]).map(mapRowToStory)
+        : [saved];
+    writeLocalStories(mapped);
+    return mapped;
+  }
+
+  const current = readLocalStories();
+  const idx = current.findIndex((s) => s.id === story.id);
+  const updated =
+    idx >= 0
+      ? current.map((s, i) => (i === idx ? story : s))
+      : [story, ...current];
+  writeLocalStories(updated);
+  return updated;
+}
+
+export async function deleteStoryById(storyId: string): Promise<StoryHighlight[]> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    if (isUuid(storyId)) {
+      const { error } = await supabase.from("stories").delete().eq("id", storyId);
+      if (error) {
+        throw new Error(error.message);
+      }
+      const { data: remaining } = await supabase
+        .from("stories")
+        .select("*")
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: false });
+      const mapped = ((remaining || []) as DbStoryRow[]).map(mapRowToStory);
+      writeLocalStories(mapped);
+      return mapped;
+    }
+
+    // Deleting a starter non-UUID highlight when DB hasn't been seeded yet:
+    // Seed the OTHER remaining highlights to DB so this one is cleanly gone!
+    const currentLocal = readLocalStories().filter((s) => s.id !== storyId);
+    const { count } = await supabase
+      .from("stories")
+      .select("*", { count: "exact", head: true });
+
+    if ((count ?? 0) === 0 && currentLocal.length > 0) {
+      const seedRows = currentLocal.map((src) => ({
+        title: src.title,
+        badge: src.badge,
+        offer_text: src.offerText,
+        image: src.image,
+        cta_label: src.ctaLabel,
+        cta_href: src.ctaHref,
+        active: src.active,
+        sort_order: src.sortOrder,
+      }));
+      const { data: insertedRows, error } = await supabase
+        .from("stories")
+        .insert(seedRows)
+        .select("*");
+      if (error) throw new Error(error.message);
+      const mapped = ((insertedRows || []) as DbStoryRow[])
+        .map(mapRowToStory)
+        .sort((a, b) => a.sortOrder - b.sortOrder);
+      writeLocalStories(mapped);
+      return mapped;
+    }
+  }
+
+  const current = readLocalStories();
+  const updated = current.filter((s) => s.id !== storyId);
+  writeLocalStories(updated);
+  return updated;
+}
+
+export async function syncDefaultStoriesToDb(): Promise<StoryHighlight[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    writeLocalStories(DEFAULT_STORIES);
+    return DEFAULT_STORIES;
+  }
+
+  const payload = DEFAULT_STORIES.map((s) => ({
+    title: s.title,
+    badge: s.badge,
+    offer_text: s.offerText,
+    image: s.image,
+    cta_label: s.ctaLabel,
+    cta_href: s.ctaHref,
+    active: s.active,
+    sort_order: s.sortOrder,
+  }));
+
+  const { data, error } = await supabase
+    .from("stories")
+    .insert(payload)
+    .select("*");
+  if (error) {
+    throw new Error(`Story sync failed: ${error.message}`);
+  }
+  const mapped = ((data || []) as DbStoryRow[])
+    .map(mapRowToStory)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  writeLocalStories(mapped);
+  return mapped;
+}
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -89,6 +331,7 @@ interface DbProfileRow {
   state: string;
   pincode: string;
   role: "customer" | "admin";
+  must_change_password?: boolean;
   created_at: string;
 }
 
@@ -189,6 +432,7 @@ function mapRowToProfile(row: DbProfileRow): UserProfile {
     state: row.state || "Maharashtra",
     pincode: row.pincode || "",
     role: row.role || "customer",
+    mustChangePassword: Boolean(row.must_change_password),
     createdAt: row.created_at,
   };
 }
@@ -294,6 +538,9 @@ export async function updateUserProfile(
     ...(patch.city !== undefined ? { city: patch.city } : {}),
     ...(patch.state !== undefined ? { state: patch.state } : {}),
     ...(patch.pincode !== undefined ? { pincode: patch.pincode } : {}),
+    ...(patch.mustChangePassword !== undefined
+      ? { must_change_password: patch.mustChangePassword }
+      : {}),
     updated_at: new Date().toISOString(),
   };
 
@@ -572,16 +819,12 @@ export async function fetchOrders(
       return readLocalOrders();
     }
 
-    let query = supabase
+    // RLS automatically scopes SELECT to user's own orders (by user_id or verified email), or all orders for Admin
+    const { data, error } = await supabase
       .from("orders")
       .select("*")
       .order("created_at", { ascending: false });
 
-    if (!isAdmin && userId) {
-      query = query.eq("user_id", userId);
-    }
-
-    const { data, error } = await query;
     if (!error && data) {
       return (data as DbOrderRow[]).map(mapRowToOrder);
     }
@@ -594,38 +837,49 @@ export async function createOrder(order: Order): Promise<Order> {
   let savedOrder = order;
 
   if (supabase) {
-    const { data, error } = await supabase
-      .from("orders")
-      .insert({
-        user_id: order.userId || null,
-        order_number: order.orderNumber,
-        customer_name: order.customerName,
-        phone: order.phone,
-        email: order.email || null,
-        address_line: order.addressLine,
-        city: order.city,
-        state: order.state,
-        pincode: order.pincode,
-        items: order.items,
-        subtotal_inr: order.subtotalInr,
-        discount_inr: order.discountInr,
-        shipping_inr: order.shippingInr,
-        total_inr: order.totalInr,
-        coupon_code: order.couponCode || null,
-        payment_method: order.paymentMethod,
-        payment_status: order.paymentStatus,
-        razorpay_payment_id: order.razorpayPaymentId || null,
-        status: order.status,
-      })
-      .select("*")
-      .maybeSingle();
+    const { data: sessionData } = await supabase.auth.getSession();
+    const sessionUserId = sessionData.session?.user?.id || null;
 
-    if (error) {
-      throw new Error(error.message);
-    }
+    const payload = {
+      user_id: sessionUserId,
+      order_number: order.orderNumber,
+      customer_name: order.customerName,
+      phone: order.phone,
+      email: order.email ? order.email.trim().toLowerCase() : null,
+      address_line: order.addressLine,
+      city: order.city,
+      state: order.state,
+      pincode: order.pincode,
+      items: order.items,
+      subtotal_inr: order.subtotalInr,
+      discount_inr: order.discountInr,
+      shipping_inr: order.shippingInr,
+      total_inr: order.totalInr,
+      coupon_code: order.couponCode || null,
+      payment_method: order.paymentMethod,
+      payment_status: order.paymentStatus,
+      razorpay_payment_id: order.razorpayPaymentId || null,
+      status: order.status,
+    };
 
-    if (data) {
-      savedOrder = mapRowToOrder(data as DbOrderRow);
+    if (sessionUserId) {
+      const { data, error } = await supabase
+        .from("orders")
+        .insert(payload)
+        .select("*")
+        .maybeSingle();
+      if (error) {
+        throw new Error(error.message);
+      }
+      if (data) {
+        savedOrder = mapRowToOrder(data as DbOrderRow);
+      }
+    } else {
+      // Guest / newly registered unverified user has INSERT-only privilege on orders (no SELECT)
+      const { error } = await supabase.from("orders").insert(payload);
+      if (error) {
+        throw new Error(error.message);
+      }
     }
   }
 
@@ -714,129 +968,3 @@ function mapRowToStory(row: DbStoryRow): StoryHighlight {
   };
 }
 
-function readLocalStories(): StoryHighlight[] {
-  if (typeof window === "undefined") return DEFAULT_STORIES;
-  try {
-    const raw = window.localStorage.getItem(STORIES_STORAGE_KEY);
-    if (!raw) {
-      window.localStorage.setItem(STORIES_STORAGE_KEY, JSON.stringify(DEFAULT_STORIES));
-      return DEFAULT_STORIES;
-    }
-    const parsed = JSON.parse(raw) as StoryHighlight[];
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_STORIES;
-  } catch {
-    return DEFAULT_STORIES;
-  }
-}
-
-function writeLocalStories(stories: StoryHighlight[]) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(STORIES_STORAGE_KEY, JSON.stringify(stories));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-export async function fetchStories(): Promise<StoryHighlight[]> {
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    const { data, error } = await supabase
-      .from("stories")
-      .select("*")
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: false });
-
-    if (!error && data && data.length > 0) {
-      const mapped = (data as DbStoryRow[]).map(mapRowToStory);
-      writeLocalStories(mapped);
-      return mapped;
-    }
-  }
-  return readLocalStories();
-}
-
-export async function saveStory(story: StoryHighlight): Promise<StoryHighlight[]> {
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    const payload = {
-      ...(isUuid(story.id) ? { id: story.id } : {}),
-      title: story.title,
-      badge: story.badge,
-      offer_text: story.offerText,
-      image: story.image,
-      cta_label: story.ctaLabel,
-      cta_href: story.ctaHref,
-      active: story.active,
-      sort_order: story.sortOrder,
-    };
-
-    const { data, error } = await supabase
-      .from("stories")
-      .upsert(payload)
-      .select("*")
-      .single();
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    const saved = mapRowToStory(data as DbStoryRow);
-    const current = readLocalStories();
-    const idx = current.findIndex((s) => s.id === story.id || s.id === saved.id);
-    const updated =
-      idx >= 0
-        ? current.map((s, i) => (i === idx ? saved : s))
-        : [saved, ...current];
-    writeLocalStories(updated);
-    return updated;
-  }
-
-  const current = readLocalStories();
-  const idx = current.findIndex((s) => s.id === story.id);
-  const updated =
-    idx >= 0
-      ? current.map((s, i) => (i === idx ? story : s))
-      : [story, ...current];
-  writeLocalStories(updated);
-  return updated;
-}
-
-export async function deleteStoryById(storyId: string): Promise<StoryHighlight[]> {
-  const supabase = getSupabaseClient();
-  if (supabase && isUuid(storyId)) {
-    const { error } = await supabase.from("stories").delete().eq("id", storyId);
-    if (error) {
-      throw new Error(error.message);
-    }
-  }
-
-  const current = readLocalStories();
-  const updated = current.filter((s) => s.id !== storyId);
-  writeLocalStories(updated);
-  return updated;
-}
-
-export async function syncDefaultStoriesToDb(): Promise<number> {
-  const supabase = getSupabaseClient();
-  if (!supabase) {
-    throw new Error("Supabase is not configured.");
-  }
-
-  const payload = DEFAULT_STORIES.map((s) => ({
-    title: s.title,
-    badge: s.badge,
-    offer_text: s.offerText,
-    image: s.image,
-    cta_label: s.ctaLabel,
-    cta_href: s.ctaHref,
-    active: s.active,
-    sort_order: s.sortOrder,
-  }));
-
-  const { error } = await supabase.from("stories").insert(payload);
-  if (error) {
-    throw new Error(`Story sync failed: ${error.message}`);
-  }
-  return payload.length;
-}

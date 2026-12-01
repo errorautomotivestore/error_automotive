@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   CreditCard,
+  KeyRound,
   Lock,
   MessageCircle,
   ShieldCheck,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import { buildWhatsAppUrl, formatInr, storeConfig } from "@/lib/store-config";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import { Order, PaymentMethod } from "@/lib/types";
 
 declare global {
@@ -91,6 +93,9 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+  const [accountStatus, setAccountStatus] = useState<
+    "created" | "existing" | "signed_in" | null
+  >(null);
 
   useEffect(() => {
     if (profile) {
@@ -106,6 +111,12 @@ export default function CheckoutPage() {
     }
   }, [profile, user?.email]);
 
+  const handleApplyCoupon = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = applyCoupon(couponInput);
+    setCouponFeedback(res.message);
+  };
+
   const progressPct = Math.min(
     100,
     Math.round(
@@ -113,10 +124,50 @@ export default function CheckoutPage() {
     )
   );
 
-  const handleApplyCoupon = (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = applyCoupon(couponInput);
-    setCouponFeedback(res.message);
+  const autoProvisionCustomerAccount = async (): Promise<
+    "created" | "existing" | "signed_in"
+  > => {
+    if (user) return "signed_in";
+
+    const cleanEmail = email.trim().toLowerCase();
+    const supabase = getSupabaseClient();
+    if (!supabase || !cleanEmail) return "existing";
+
+    try {
+      const redirectTo =
+        typeof window !== "undefined"
+          ? `${window.location.origin}/auth/callback?next=/account`
+          : undefined;
+
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password: storeConfig.defaultCustomerPassword,
+        options: {
+          emailRedirectTo: redirectTo,
+          data: {
+            full_name: customerName.trim(),
+            phone: phone.trim(),
+            address_line: addressLine.trim(),
+            city: city.trim(),
+            state: stateName,
+            pincode: pincode.trim(),
+            must_change_password: true,
+          },
+        },
+      });
+
+      if (
+        !error &&
+        data.user &&
+        Array.isArray(data.user.identities) &&
+        data.user.identities.length > 0
+      ) {
+        return "created";
+      }
+      return "existing";
+    } catch {
+      return "existing";
+    }
   };
 
   const finalizeOrder = async (
@@ -124,14 +175,18 @@ export default function CheckoutPage() {
     paymentStatus: "PENDING" | "PAID",
     razorpayPaymentId?: string
   ) => {
+    const cleanEmail = email.trim().toLowerCase();
     const orderNumber = `ERR-${Math.floor(100000 + Math.random() * 900000)}`;
+
+    const provStatus = await autoProvisionCustomerAccount();
+
     const newOrder: Order = {
       id: `ord-${Date.now()}`,
       userId: user?.id,
       orderNumber,
       customerName: customerName.trim(),
       phone: phone.trim(),
-      email: email.trim() || user?.email || undefined,
+      email: cleanEmail || user?.email || undefined,
       addressLine: addressLine.trim(),
       city: city.trim(),
       state: stateName,
@@ -152,6 +207,7 @@ export default function CheckoutPage() {
     try {
       const saved = await placeOrder(newOrder);
       clearCart();
+      setAccountStatus(provStatus);
       setConfirmedOrder(saved);
     } catch (err) {
       setFormError(
@@ -180,6 +236,13 @@ export default function CheckoutPage() {
       setFormError("Please enter a valid 10-digit Indian mobile number.");
       return;
     }
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setFormError(
+        "Please enter a valid Gmail / email address (used for your order tracking account)."
+      );
+      return;
+    }
     if (!addressLine.trim() || !city.trim()) {
       setFormError("Please enter your full delivery address and city.");
       return;
@@ -204,7 +267,7 @@ export default function CheckoutPage() {
           prefill: {
             name: customerName.trim(),
             contact: phone.trim(),
-            email: email.trim() || storeConfig.supportEmail,
+            email: cleanEmail || storeConfig.supportEmail,
           },
           theme: { color: "#0F294A" },
           handler: async (response: { razorpay_payment_id?: string }) => {
@@ -231,6 +294,19 @@ export default function CheckoutPage() {
   };
 
   if (confirmedOrder) {
+    const accountHintLines =
+      accountStatus === "created"
+        ? [
+            ``,
+            `--- Your Account Details ---`,
+            `Login Email: ${confirmedOrder.email}`,
+            `Temp Password: ${storeConfig.defaultCustomerPassword}`,
+            `Hint: Log in on our website (/account) with this email & temp password, then change your password!`,
+          ]
+        : confirmedOrder.email
+        ? [``, `Customer Email: ${confirmedOrder.email}`]
+        : [];
+
     const waSummary = [
       `NEW PREPAID ORDER — ${storeConfig.brandName}`,
       `Order ID: ${confirmedOrder.orderNumber}`,
@@ -246,6 +322,7 @@ export default function CheckoutPage() {
             i.priceInr * i.qty
           )}`
       ),
+      ...accountHintLines,
       ``,
       `Please share your UPI ID / QR so I can complete payment for dispatch.`,
     ].join("\n");
@@ -276,7 +353,46 @@ export default function CheckoutPage() {
             is saved. Chat with us on WhatsApp to complete prepaid UPI payment — we dispatch immediately after payment confirmation.
           </p>
 
-          <div className="mt-6 space-y-2 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] p-4 text-left text-xs">
+          {/* Auto-Created Account Notice with WELCOMEERROR hint */}
+          {(accountStatus === "created" || accountStatus === "signed_in") && (
+            <div className="mt-5 rounded-2xl border border-[#0F294A]/20 bg-sky-50 p-4 text-left text-xs text-[#0F294A]">
+              <p className="flex items-center gap-1.5 font-display text-sm font-extrabold">
+                <KeyRound className="h-4 w-4 shrink-0" />
+                {accountStatus === "created"
+                  ? "Account Created Automatically for Order Tracking!"
+                  : "Order Linked to Your Account!"}
+              </p>
+              <p className="mt-1 leading-relaxed text-zinc-700">
+                {accountStatus === "created" ? (
+                  <>
+                    You can log in right away at{" "}
+                    <Link href="/account" className="font-bold underline">
+                      My Account
+                    </Link>{" "}
+                    with{" "}
+                    <strong className="text-[#111318]">{confirmedOrder.email}</strong>{" "}
+                    and temporary password{" "}
+                    <code className="rounded bg-white px-1.5 py-0.5 font-extrabold text-[#0F294A]">
+                      {storeConfig.defaultCustomerPassword}
+                    </code>
+                    , then set your own private password. (Included in your WhatsApp message too.)
+                  </>
+                ) : (
+                  <>
+                    Your order is saved under{" "}
+                    <strong className="text-[#111318]">{confirmedOrder.email}</strong>.
+                    You can view &amp; manage it anytime in{" "}
+                    <Link href="/account" className="font-bold underline">
+                      My Account
+                    </Link>
+                    .
+                  </>
+                )}
+              </p>
+            </div>
+          )}
+
+          <div className="mt-5 space-y-2 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] p-4 text-left text-xs">
             <div className="flex justify-between">
               <span className="text-zinc-500">Payment Mode</span>
               <span className="font-bold text-[#111318]">
@@ -312,10 +428,10 @@ export default function CheckoutPage() {
             </a>
 
             <Link
-              href={user ? "/account" : "/"}
+              href="/account"
               className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-4 text-xs font-bold text-[#111318] hover:bg-zinc-200"
             >
-              {user ? "View in My Orders" : "Continue Shopping"}
+              Go to My Account
             </Link>
           </div>
         </div>
@@ -361,7 +477,7 @@ export default function CheckoutPage() {
         </span>
       </div>
 
-      {/* Account Sign-In / Verified Badge Strip */}
+      {/* Account Sign-In / Auto-Account Info Strip */}
       {user ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
           <div className="flex items-center gap-2 font-semibold">
@@ -370,23 +486,24 @@ export default function CheckoutPage() {
               Signed in as <strong>{user.email}</strong> — order will appear in My Orders
             </span>
           </div>
-          <Link
-            href="/account"
-            className="font-bold text-emerald-800 underline"
-          >
+          <Link href="/account" className="font-bold text-emerald-800 underline">
             Account
           </Link>
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#ECEDEF] bg-[#F4F5F7] px-4 py-3 text-xs text-zinc-700">
           <span>
-            Want live order tracking &amp; saved shipping details? Sign in with your verified email.
+            New here? Enter your Gmail below — we&apos;ll auto-create your order tracking account with temp password{" "}
+            <strong className="text-[#0F294A]">
+              {storeConfig.defaultCustomerPassword}
+            </strong>
+            .
           </span>
           <Link
             href="/account"
             className="rounded-lg bg-[#0F294A] px-3 py-1.5 text-xs font-bold text-white"
           >
-            Sign In / Sign Up
+            Existing User Sign In
           </Link>
         </div>
       )}
@@ -425,7 +542,7 @@ export default function CheckoutPage() {
         >
           <div className="space-y-4 rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-6">
             <h1 className="font-display text-lg font-extrabold text-[#111318] sm:text-xl">
-              Shipping Details
+              Shipping &amp; Account Details
             </h1>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -461,13 +578,14 @@ export default function CheckoutPage() {
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-zinc-700">
-                Email (for Order Updates)
+                Gmail / Email Address (for Verified Account &amp; Order Tracking) *
               </label>
               <input
                 type="email"
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
+                placeholder="you@gmail.com"
                 className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
               />
             </div>

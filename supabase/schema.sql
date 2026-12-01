@@ -14,6 +14,7 @@ create table if not exists public.profiles (
   state text not null default 'Maharashtra',
   pincode text not null default '',
   role text not null default 'customer' check (role in ('customer', 'admin')),
+  must_change_password boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -41,23 +42,44 @@ set search_path = public
 as $$
 declare
   assigned_role text := 'customer';
+  needs_pw_change boolean := coalesce((new.raw_user_meta_data ->> 'must_change_password')::boolean, false);
 begin
   if lower(coalesce(new.email, '')) = 'errorautomotive.store@gmail.com' then
     assigned_role := 'admin';
   end if;
 
-  insert into public.profiles (id, email, full_name, phone, role)
+  insert into public.profiles (
+    id,
+    email,
+    full_name,
+    phone,
+    address_line,
+    city,
+    state,
+    pincode,
+    role,
+    must_change_password
+  )
   values (
     new.id,
     lower(coalesce(new.email, '')),
     coalesce(new.raw_user_meta_data ->> 'full_name', ''),
     coalesce(new.raw_user_meta_data ->> 'phone', ''),
-    assigned_role
+    coalesce(new.raw_user_meta_data ->> 'address_line', ''),
+    coalesce(new.raw_user_meta_data ->> 'city', ''),
+    coalesce(nullif(new.raw_user_meta_data ->> 'state', ''), 'Maharashtra'),
+    coalesce(new.raw_user_meta_data ->> 'pincode', ''),
+    assigned_role,
+    needs_pw_change
   )
   on conflict (id) do update
     set email = excluded.email,
         full_name = case when excluded.full_name <> '' then excluded.full_name else public.profiles.full_name end,
         phone = case when excluded.phone <> '' then excluded.phone else public.profiles.phone end,
+        address_line = case when excluded.address_line <> '' then excluded.address_line else public.profiles.address_line end,
+        city = case when excluded.city <> '' then excluded.city else public.profiles.city end,
+        state = case when excluded.state <> '' then excluded.state else public.profiles.state end,
+        pincode = case when excluded.pincode <> '' then excluded.pincode else public.profiles.pincode end,
         role = case when lower(excluded.email) = 'errorautomotive.store@gmail.com' then 'admin' else public.profiles.role end,
         updated_at = now();
 
@@ -187,7 +209,14 @@ create policy "Create orders" on public.orders
   for insert with check (user_id is null or auth.uid() = user_id);
 
 create policy "Read own orders or admin" on public.orders
-  for select using (auth.uid() = user_id or public.is_admin());
+  for select using (
+    auth.uid() = user_id
+    or (
+      email is not null
+      and lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+    )
+    or public.is_admin()
+  );
 
 create policy "Admin update orders" on public.orders
   for update using (public.is_admin()) with check (public.is_admin());

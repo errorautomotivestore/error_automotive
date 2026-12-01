@@ -67,6 +67,7 @@ export default function AdminDashboardPage() {
     removeCategory,
     upsertStory,
     removeStory,
+    restoreDefaultStories,
     changeOrderStatus,
     changeOrderPaymentStatus,
     syncDefaultCatalog,
@@ -91,7 +92,14 @@ export default function AdminDashboardPage() {
     "all" | "pending" | "paid" | "dispatched"
   >("all");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteStoryId, setConfirmDeleteStoryId] = useState<
+    string | null
+  >(null);
+  const [confirmDeleteCatId, setConfirmDeleteCatId] = useState<string | null>(
+    null
+  );
   const [syncingCatalog, setSyncingCatalog] = useState(false);
+  const [restoringStories, setRestoringStories] = useState(false);
 
   // Product Drawer State
   const [productEditorOpen, setProductEditorOpen] = useState(false);
@@ -776,7 +784,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Clean Pill Tabs + Quick Add Action */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
           {(
             [
@@ -813,7 +821,7 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             onClick={openNewProduct}
-            className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#091B33]"
+            className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F294A] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#091B33] sm:w-auto"
           >
             <Plus className="h-4 w-4" />
             <span>Add Product</span>
@@ -823,7 +831,7 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             onClick={openNewStory}
-            className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#091B33]"
+            className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F294A] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#091B33] sm:w-auto"
           >
             <Plus className="h-4 w-4" />
             <span>Add Offer Highlight</span>
@@ -833,7 +841,7 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             onClick={openNewCategory}
-            className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#091B33]"
+            className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F294A] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#091B33] sm:w-auto"
           >
             <Plus className="h-4 w-4" />
             <span>Add Category</span>
@@ -1143,78 +1151,139 @@ export default function AdminDashboardPage() {
       {/* ========================================================= */}
       {activeTab === "stories" && (
         <div className="space-y-3">
-          <div className="rounded-2xl border border-[#ECEDEF] bg-[#F4F5F7] px-4 py-3 text-xs text-zinc-600">
-            Status Highlights appear as the round rings at the very top of the home screen. Tap any ring to preview or toggle live visibility below.
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#ECEDEF] bg-[#F4F5F7] px-4 py-3 text-xs text-zinc-600">
+            <span className="min-w-0 flex-1">
+              Status Highlights appear as the round rings at the top of Home. Add, edit, hide, or delete any highlight below.
+            </span>
+            {stories.length === 0 && (
+              <button
+                type="button"
+                disabled={restoringStories}
+                onClick={async () => {
+                  setRestoringStories(true);
+                  await restoreDefaultStories();
+                  setRestoringStories(false);
+                }}
+                className="min-h-[36px] shrink-0 rounded-xl bg-white px-3 text-xs font-bold text-[#0F294A] shadow-xs"
+              >
+                {restoringStories ? "Restoring..." : "Restore 5 Defaults"}
+              </button>
+            )}
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2">
-            {stories.map((st) => (
-              <div
-                key={st.id}
-                className="flex items-center gap-3.5 rounded-2xl border border-[#ECEDEF] bg-white p-3.5"
-              >
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-[#0F294A] bg-[#151A22]">
-                  <img
-                    src={st.image}
-                    alt={st.title}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
+          {stories.length === 0 ? (
+            <div className="rounded-2xl border border-[#ECEDEF] bg-white p-10 text-center">
+              <p className="text-sm font-bold text-[#111318]">
+                No Offer Highlights yet
+              </p>
+              <p className="mt-1 text-xs text-zinc-500">
+                Add a new highlight or restore starter drops to show rings on Home.
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={openNewStory}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 text-xs font-bold text-white"
+                >
+                  <Plus className="h-4 w-4" /> Add Offer Highlight
+                </button>
+                <button
+                  type="button"
+                  disabled={restoringStories}
+                  onClick={async () => {
+                    setRestoringStories(true);
+                    await restoreDefaultStories();
+                    setRestoringStories(false);
+                  }}
+                  className="inline-flex min-h-[40px] items-center rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-4 text-xs font-bold text-[#111318]"
+                >
+                  Restore 5 Defaults
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {stories.map((st) => (
+                <div
+                  key={st.id}
+                  className="flex items-center gap-3 rounded-2xl border border-[#ECEDEF] bg-white p-3.5"
+                >
+                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-[#0F294A] bg-[#151A22] sm:h-16 sm:w-16">
+                    <img
+                      src={st.image}
+                      alt={st.title}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
 
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-full bg-[#F4F5F7] px-2 py-0.5 text-[10px] font-bold text-[#0F294A]">
-                      {st.badge}
-                    </span>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-[#F4F5F7] px-2 py-0.5 text-[10px] font-bold text-[#0F294A]">
+                        {st.badge}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => upsertStory({ ...st, active: !st.active })}
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          st.active
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-zinc-100 text-zinc-500"
+                        }`}
+                      >
+                        {st.active ? (
+                          <Eye className="h-3 w-3" />
+                        ) : (
+                          <EyeOff className="h-3 w-3" />
+                        )}
+                        {st.active ? "Live" : "Hidden"}
+                      </button>
+                    </div>
+                    <p className="truncate font-display text-sm font-bold text-[#111318]">
+                      {st.title}
+                    </p>
+                    <p className="line-clamp-1 text-xs text-zinc-500">
+                      {st.offerText || st.ctaHref}
+                    </p>
+                    <p className="truncate text-[11px] font-semibold text-[#0F294A]">
+                      CTA: {st.ctaLabel} → {st.ctaHref}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 flex-col items-end gap-1.5">
                     <button
                       type="button"
-                      onClick={() => upsertStory({ ...st, active: !st.active })}
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        st.active
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-zinc-100 text-zinc-500"
-                      }`}
+                      onClick={() => openEditStory(st)}
+                      aria-label={`Edit ${st.title}`}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F4F5F7] text-[#111318] hover:bg-zinc-200"
                     >
-                      {st.active ? (
-                        <Eye className="h-3 w-3" />
-                      ) : (
-                        <EyeOff className="h-3 w-3" />
-                      )}
-                      {st.active ? "Live" : "Hidden"}
+                      <Edit3 className="h-4 w-4" />
                     </button>
+                    {confirmDeleteStoryId === st.id ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await removeStory(st.id);
+                          setConfirmDeleteStoryId(null);
+                        }}
+                        className="min-h-[36px] rounded-xl bg-red-600 px-2.5 text-[11px] font-bold text-white"
+                      >
+                        Delete
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteStoryId(st.id)}
+                        aria-label={`Delete ${st.title}`}
+                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F4F5F7] text-zinc-500 hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
-                  <p className="truncate font-display text-sm font-bold text-[#111318]">
-                    {st.title}
-                  </p>
-                  <p className="line-clamp-1 text-xs text-zinc-500">
-                    {st.offerText || st.ctaHref}
-                  </p>
-                  <p className="truncate text-[11px] font-semibold text-[#0F294A]">
-                    CTA: {st.ctaLabel} → {st.ctaHref}
-                  </p>
                 </div>
-
-                <div className="flex shrink-0 flex-col gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => openEditStory(st)}
-                    aria-label={`Edit ${st.title}`}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F4F5F7] text-[#111318] hover:bg-zinc-200"
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeStory(st.id)}
-                    aria-label={`Delete ${st.title}`}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F4F5F7] text-zinc-500 hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -1245,7 +1314,7 @@ export default function AdminDashboardPage() {
                     <p className="truncate text-xs text-zinc-500">
                       {cat.description}
                     </p>
-                    <p className="text-[11px] font-semibold text-[#0F294A]">
+                    <p className="truncate text-[11px] font-semibold text-[#0F294A]">
                       {count} products &bull; /{cat.slug}
                     </p>
                   </div>
@@ -1260,16 +1329,28 @@ export default function AdminDashboardPage() {
                   >
                     <Edit3 className="h-4 w-4" />
                   </button>
-                  {categories.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeCategory(cat.id)}
-                      aria-label={`Delete ${cat.name}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F4F5F7] text-zinc-500 hover:bg-red-50 hover:text-red-600"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
+                  {categories.length > 1 &&
+                    (confirmDeleteCatId === cat.id ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await removeCategory(cat.id);
+                          setConfirmDeleteCatId(null);
+                        }}
+                        className="min-h-[36px] rounded-xl bg-red-600 px-2.5 text-[11px] font-bold text-white"
+                      >
+                        Delete
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteCatId(cat.id)}
+                        aria-label={`Delete ${cat.name}`}
+                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F4F5F7] text-zinc-500 hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    ))}
                 </div>
               </div>
             );

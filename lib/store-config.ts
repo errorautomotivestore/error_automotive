@@ -148,6 +148,7 @@ export const storeConfig = {
   instagramUrl: "https://www.instagram.com/error_automotive?lqvp=ZG1hdzFraDRhY3Qw",
   supportEmail: "errorautomotive.store@gmail.com",
   adminEmail: "errorautomotive.store@gmail.com",
+  defaultCustomerPassword: "WELCOMEERROR",
   defaultCoupon: "ERROR10",
   defaultCouponDiscountPercent: 10,
   freeShippingThresholdInr: 1999,

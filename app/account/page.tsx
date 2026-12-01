@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
+  KeyRound,
   LogOut,
   Mail,
   MessageCircle,
@@ -67,6 +68,15 @@ export default function AccountPage() {
   const [editState, setEditState] = useState("Maharashtra");
   const [editPincode, setEditPincode] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // Change Password Form
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [updatingPassword, setUpdatingPassword] = useState(false);
+  const [passwordMsg, setPasswordMsg] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     if (profile) {
@@ -244,6 +254,55 @@ export default function AccountPage() {
     }
   };
 
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordMsg(null);
+    if (!user) return;
+    if (newPassword.length < 6) {
+      setPasswordMsg({
+        ok: false,
+        text: "New password must be at least 6 characters.",
+      });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordMsg({
+        ok: false,
+        text: "Passwords do not match.",
+      });
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    setUpdatingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+      if (error) throw error;
+
+      await updateUserProfile(user.id, { mustChangePassword: false });
+      await refreshProfile();
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordMsg({
+        ok: true,
+        text: "Password updated! You can now use your new private password.",
+      });
+      showToast("Password changed successfully");
+    } catch (err) {
+      setPasswordMsg({
+        ok: false,
+        text:
+          err instanceof Error ? err.message : "Could not update password.",
+      });
+    } finally {
+      setUpdatingPassword(false);
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center text-sm text-zinc-500">
@@ -268,7 +327,7 @@ export default function AccountPage() {
                 : "Reset Your Password"}
             </h1>
             <p className="mt-1 text-xs text-zinc-500">
-              Email verified signup &bull; Track orders &amp; save shipping details
+              Track orders, manage shipping details &amp; password
             </p>
           </div>
 
@@ -300,7 +359,7 @@ export default function AccountPage() {
                   : "text-zinc-600"
               }`}
             >
-              Sign Up (Verify Email)
+              Create Account
             </button>
           </div>
 
@@ -382,6 +441,14 @@ export default function AccountPage() {
               >
                 Forgot password?
               </button>
+
+              <p className="rounded-xl bg-[#F4F5F7] p-3 text-center text-[11px] leading-relaxed text-zinc-600">
+                Ordered at checkout? Sign in with your order email &amp; temporary password{" "}
+                <strong className="text-[#0F294A]">
+                  {storeConfig.defaultCustomerPassword}
+                </strong>
+                , then set your new password.
+              </p>
             </form>
           )}
 
@@ -450,9 +517,7 @@ export default function AccountPage() {
                 disabled={authSubmitting}
                 className="min-h-[46px] w-full rounded-xl bg-[#0F294A] text-xs font-extrabold text-white hover:bg-[#091B33] disabled:opacity-50"
               >
-                {authSubmitting
-                  ? "Creating Account..."
-                  : "Create Account & Send Verification Email"}
+                {authSubmitting ? "Creating Account..." : "Create Account"}
               </button>
             </form>
           )}
@@ -497,25 +562,25 @@ export default function AccountPage() {
     <div className="mx-auto max-w-5xl space-y-6 px-3 py-6 sm:px-6 sm:py-10">
       {/* Header Banner */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0F294A] text-white">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#0F294A] text-white">
             <UserCheck className="h-6 w-6" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-lg font-extrabold text-[#111318] sm:text-xl">
+              <h1 className="truncate font-display text-lg font-extrabold text-[#111318] sm:text-xl">
                 {profile?.fullName || user.email}
               </h1>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                <CheckCircle2 className="h-3 w-3" /> Email Verified
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                <CheckCircle2 className="h-3 w-3" /> Active Account
               </span>
               {isAdmin && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#0F294A] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0F294A] px-2.5 py-0.5 text-[11px] font-bold text-white">
                   <ShieldCheck className="h-3 w-3" /> Store Admin
                 </span>
               )}
             </div>
-            <p className="text-xs text-zinc-500">{user.email}</p>
+            <p className="break-all text-xs text-zinc-500">{user.email}</p>
           </div>
         </div>
 
@@ -540,12 +605,33 @@ export default function AccountPage() {
         </div>
       </div>
 
+      {/* Action Required Banner when on temp password WELCOMEERROR */}
+      {profile?.mustChangePassword && (
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+          <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+          <div>
+            <p className="font-display text-sm font-extrabold">
+              Action Required: Change Your Temporary Password
+            </p>
+            <p className="mt-0.5 leading-relaxed text-amber-900">
+              Your account was auto-created during checkout with default password{" "}
+              <code className="rounded bg-white px-1.5 py-0.5 font-bold">
+                {storeConfig.defaultCustomerPassword}
+              </code>
+              . Please set your own private password in the{" "}
+              <strong>Change Password</strong> section below.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Saved Shipping Profile */}
-        <form
-          onSubmit={handleSaveProfile}
-          className="space-y-3 rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-5 lg:col-span-5"
-        >
+        {/* Left Column: Shipping Profile + Change Password */}
+        <div className="space-y-5 lg:col-span-5">
+          <form
+            onSubmit={handleSaveProfile}
+            className="space-y-3 rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-5"
+          >
           <h2 className="font-display text-base font-extrabold text-[#111318]">
             Saved Shipping Details
           </h2>
@@ -645,6 +731,73 @@ export default function AccountPage() {
             {savingProfile ? "Saving..." : "Save Shipping Profile"}
           </button>
         </form>
+
+        {/* Change Password Card */}
+        <form
+          onSubmit={handleChangePassword}
+          className="space-y-3 rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-5"
+        >
+          <div className="flex items-center gap-2">
+            <KeyRound className="h-4 w-4 text-[#0F294A]" />
+            <h2 className="font-display text-base font-extrabold text-[#111318]">
+              Change Password
+            </h2>
+          </div>
+          <p className="text-xs text-zinc-500">
+            Replace your temporary password or update your login password anytime.
+          </p>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-zinc-700">
+              New Password (min 6 characters)
+            </label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Enter new private password"
+              className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-zinc-700">
+              Confirm New Password
+            </label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter new password"
+              className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          {passwordMsg && (
+            <p
+              className={`rounded-xl px-3 py-2 text-xs font-bold ${
+                passwordMsg.ok
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-red-50 text-red-700"
+              }`}
+            >
+              {passwordMsg.text}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={updatingPassword}
+            className="min-h-[44px] w-full rounded-xl border border-[#0F294A] bg-white text-xs font-extrabold text-[#0F294A] transition hover:bg-[#0F294A] hover:text-white disabled:opacity-50"
+          >
+            {updatingPassword ? "Updating Password..." : "Update Password"}
+          </button>
+        </form>
+      </div>
 
         {/* My Orders History */}
         <section className="space-y-3 lg:col-span-7">

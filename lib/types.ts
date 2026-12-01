@@ -73,6 +73,7 @@ export interface UserProfile {
   state: string;
   pincode: string;
   role: UserRole;
+  mustChangePassword?: boolean;
   createdAt?: string;
 }
 

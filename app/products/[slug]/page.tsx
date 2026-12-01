@@ -170,8 +170,8 @@ export default function ProductDetailPage({
 
       <div className="grid gap-6 lg:grid-cols-12 lg:gap-10">
         {/* Left: Swipeable Multi-Image Gallery */}
-        <div className="space-y-3 lg:col-span-6">
-          <div className="relative overflow-hidden rounded-md border border-[#E4E4E7] bg-[#111419]">
+        <div className="min-w-0 space-y-3 lg:col-span-6">
+          <div className="relative overflow-hidden rounded-2xl bg-[#F4F5F7]">
             <div
               ref={galleryRef}
               onScroll={handleGalleryScroll}
@@ -241,7 +241,7 @@ export default function ProductDetailPage({
         </div>
 
         {/* Right: Product Info, Variants, Pincode Checker, Unboxing Callout */}
-        <div className="space-y-5 lg:col-span-6">
+        <div className="min-w-0 space-y-5 lg:col-span-6">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <Link
@@ -361,12 +361,12 @@ export default function ProductDetailPage({
                 value={pincode}
                 onChange={(e) => setPincode(e.target.value.replace(/\D/g, ""))}
                 placeholder="Enter 6-digit PIN (e.g. 400053)"
-                className="min-h-[44px] flex-1 rounded border border-[#D4D4D8] bg-[#F9FAFB] px-3 text-base text-[#18181B] placeholder:text-zinc-400 focus:border-[#18181B] focus:outline-none"
+                className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={pincode.length !== 6}
-                className="min-h-[44px] rounded bg-[#18181B] px-5 text-xs font-bold text-white disabled:opacity-40"
+                className="min-h-[44px] shrink-0 rounded-xl bg-[#0F294A] px-5 text-xs font-bold text-white disabled:opacity-40"
               >
                 Check
               </button>
@@ -428,24 +428,32 @@ export default function ProductDetailPage({
       </div>
 
       {/* Sticky Mobile Bottom Action Bar */}
-      <div className="fixed right-0 bottom-[calc(55px+env(safe-area-inset-bottom))] left-0 z-30 border-t border-[#E4E4E7] bg-white/95 px-3 py-2 backdrop-blur-md md:hidden">
+      <div className="fixed right-0 bottom-[calc(55px+env(safe-area-inset-bottom))] left-0 z-30 border-t border-[#ECEDEF] bg-white/95 px-3 py-2 backdrop-blur-md md:hidden">
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => addToCart(product, activeVariant?.label, finalPrice)}
+            className="flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-xs font-bold text-[#111318]"
+          >
+            + Bag
+          </button>
+
           <a
             href={waInquiryUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-800"
+            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-bold text-emerald-800"
           >
             <MessageCircle className="h-4 w-4 shrink-0" />
-            <span>Ask on WhatsApp</span>
+            <span>Chat</span>
           </a>
 
           <button
             type="button"
             onClick={handleBuyNow}
-            className="flex min-h-[44px] flex-[1.2] items-center justify-center rounded bg-[#0F294A] px-3 text-xs font-bold text-white hover:bg-[#091B33]"
+            className="flex min-h-[44px] flex-[1.4] items-center justify-center rounded-xl bg-[#0F294A] px-3 text-xs font-extrabold text-white hover:bg-[#091B33]"
           >
-            Buy now (WhatsApp UPI)
+            Buy (WhatsApp)
           </button>
         </div>
       </div>

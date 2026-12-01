@@ -160,7 +160,7 @@ export function MobileMenuDrawer() {
               >
                 <span className="flex items-center gap-2.5 text-xs font-bold">
                   <LogIn className="h-4 w-4" />
-                  <span>Login / Sign Up (Verify Email)</span>
+                  <span>Login / My Orders</span>
                 </span>
                 <ChevronRight className="h-4 w-4" />
               </Link>

@@ -23,6 +23,7 @@ import {
   saveCategory,
   saveProduct,
   saveStory,
+  syncDefaultStoriesToDb,
   syncSeedCatalogToDb,
   updateOrderPaymentStatus,
   updateOrderStatus,
@@ -95,6 +96,7 @@ interface StoreContextValue {
   removeCategory: (categoryId: string) => Promise<void>;
   upsertStory: (story: StoryHighlight) => Promise<void>;
   removeStory: (storyId: string) => Promise<void>;
+  restoreDefaultStories: () => Promise<void>;
   changeOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
   changeOrderPaymentStatus: (
     orderId: string,
@@ -493,6 +495,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
+  const restoreDefaultStories = useCallback(async () => {
+    try {
+      const updated = await syncDefaultStoriesToDb();
+      setStories(updated);
+      showToast("Restored 5 default Offer Highlights");
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Failed to restore highlights.";
+      showToast(msg);
+    }
+  }, [showToast]);
+
   const changeOrderStatus = useCallback(
     async (orderId: string, status: OrderStatus) => {
       try {
@@ -594,6 +608,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         removeCategory,
         upsertStory,
         removeStory,
+        restoreDefaultStories,
         changeOrderStatus,
         changeOrderPaymentStatus,
         syncDefaultCatalog,
