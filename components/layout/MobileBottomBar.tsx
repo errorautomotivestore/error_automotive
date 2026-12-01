@@ -24,7 +24,7 @@ export function MobileBottomBar() {
         <Link
           href="/"
           className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold ${
-            pathname === "/" ? "text-[#DC2626]" : "text-zinc-600"
+            pathname === "/" ? "text-[#0F294A]" : "text-zinc-600"
           }`}
         >
           <Home className="h-5 w-5" />
@@ -36,7 +36,7 @@ export function MobileBottomBar() {
           onClick={() => setIsFilterOpen(true)}
           className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold ${
             pathname.startsWith("/products") || pathname.startsWith("/category")
-              ? "text-[#DC2626]"
+              ? "text-[#0F294A]"
               : "text-zinc-600 active:text-zinc-900"
           }`}
         >
@@ -51,7 +51,7 @@ export function MobileBottomBar() {
         >
           <div className="relative">
             <ShoppingBag className="h-5 w-5" />
-            <span className="tabular-nums absolute -top-1.5 -right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
+            <span className="tabular-nums absolute -top-1.5 -right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#0F294A] px-1 text-[10px] font-bold text-white">
               {totalItems}
             </span>
           </div>

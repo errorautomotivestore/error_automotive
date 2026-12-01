@@ -34,7 +34,7 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
         />
 
         {discountPct > 0 && (
-          <span className="tabular-nums absolute top-2 left-2 rounded-sm bg-[#DC2626] px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">
+          <span className="tabular-nums absolute top-2 left-2 rounded-sm bg-[#0F294A] px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">
             -{discountPct}%
           </span>
         )}
@@ -44,14 +44,14 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
       <div className="flex flex-1 flex-col p-3">
         <Link
           href={`/products?category=${product.categorySlug}`}
-          className="truncate text-[11px] font-medium text-zinc-500 hover:text-[#DC2626]"
+          className="truncate text-[11px] font-medium text-zinc-500 hover:text-[#0F294A]"
         >
           {product.category}
         </Link>
 
         <Link
           href={`/products/${product.slug}`}
-          className="mt-0.5 line-clamp-2 min-h-[2.35rem] font-display text-xs font-semibold leading-snug text-[#18181B] transition group-hover:text-[#DC2626] sm:text-sm"
+          className="mt-0.5 line-clamp-2 min-h-[2.35rem] font-display text-xs font-semibold leading-snug text-[#18181B] transition group-hover:text-[#0F294A] sm:text-sm"
         >
           {product.name}
         </Link>

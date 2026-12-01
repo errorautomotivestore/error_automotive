@@ -261,7 +261,7 @@ export default function AdminDashboardPage() {
     return (
       <div className="mx-auto max-w-md px-4 py-16">
         <div className="rounded-md border border-[#E4E4E7] bg-white p-6 text-center shadow-sm">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded border border-red-200 bg-red-50 text-[#DC2626]">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded border border-[#0F294A]/20 bg-sky-50 text-[#0F294A]">
             <Lock className="h-6 w-6" />
           </div>
           <h1 className="font-display text-xl font-extrabold text-[#18181B]">
@@ -287,7 +287,7 @@ export default function AdminDashboardPage() {
             )}
             <button
               type="submit"
-              className="min-h-[46px] w-full rounded bg-[#DC2626] text-xs font-bold text-white hover:bg-[#B91C1C]"
+              className="min-h-[46px] w-full rounded bg-[#0F294A] text-xs font-bold text-white hover:bg-[#091B33]"
             >
               Unlock Admin Dashboard
             </button>
@@ -315,7 +315,7 @@ export default function AdminDashboardPage() {
           </Link>
           <div>
             <h1 className="flex items-center gap-2 font-display text-xl font-extrabold text-[#18181B] sm:text-2xl">
-              <ShieldCheck className="h-5 w-5 text-[#DC2626]" />
+              <ShieldCheck className="h-5 w-5 text-[#0F294A]" />
               Store Admin Console
             </h1>
             <p className="text-xs text-zinc-500">
@@ -327,7 +327,7 @@ export default function AdminDashboardPage() {
         <button
           type="button"
           onClick={openNewProduct}
-          className="flex min-h-[42px] items-center gap-1.5 rounded bg-[#DC2626] px-4 text-xs font-bold text-white hover:bg-[#B91C1C]"
+          className="flex min-h-[42px] items-center gap-1.5 rounded bg-[#0F294A] px-4 text-xs font-bold text-white hover:bg-[#091B33]"
         >
           <Plus className="h-4 w-4" />
           <span>Add Product</span>
@@ -344,7 +344,7 @@ export default function AdminDashboardPage() {
         </div>
         <div className="rounded-md border border-[#E4E4E7] bg-white p-3.5">
           <p className="text-[11px] font-bold text-zinc-500 uppercase">Revenue</p>
-          <p className="tabular-nums mt-1 font-display text-2xl font-extrabold text-[#DC2626]">
+          <p className="tabular-nums mt-1 font-display text-2xl font-extrabold text-[#0F294A]">
             {formatInr(orders.reduce((s, o) => s + o.totalInr, 0))}
           </p>
         </div>
@@ -415,7 +415,7 @@ export default function AdminDashboardPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="tabular-nums font-display text-sm font-extrabold text-[#DC2626]">
+                    <span className="tabular-nums font-display text-sm font-extrabold text-[#0F294A]">
                       {order.orderNumber}
                     </span>
                     <span className="rounded border border-[#E4E4E7] bg-[#F4F4F2] px-2 py-0.5 text-[11px] font-bold text-[#18181B]">
@@ -558,7 +558,7 @@ export default function AdminDashboardPage() {
                   }
                   className={`inline-flex min-h-[34px] items-center gap-1 rounded px-2.5 text-[11px] font-bold ${
                     product.isFlashDeal
-                      ? "bg-[#DC2626] text-white"
+                      ? "bg-[#0F294A] text-white"
                       : "border border-[#D4D4D8] bg-white text-zinc-600"
                   }`}
                 >
@@ -579,7 +579,7 @@ export default function AdminDashboardPage() {
             className="space-y-3 rounded-md border border-[#E4E4E7] bg-white p-4 lg:col-span-5"
           >
             <h2 className="flex items-center gap-2 font-display text-base font-bold text-[#18181B]">
-              <FolderPlus className="h-4 w-4 text-[#DC2626]" />
+              <FolderPlus className="h-4 w-4 text-[#0F294A]" />
               Add New Category
             </h2>
             <div>
@@ -609,7 +609,7 @@ export default function AdminDashboardPage() {
             </div>
             <button
               type="submit"
-              className="min-h-[44px] w-full rounded bg-[#DC2626] text-xs font-bold text-white hover:bg-[#B91C1C]"
+              className="min-h-[44px] w-full rounded bg-[#0F294A] text-xs font-bold text-white hover:bg-[#091B33]"
             >
               Add Category
             </button>
@@ -679,7 +679,7 @@ export default function AdminDashboardPage() {
                 onClick={() => fileInputRef.current?.click()}
                 className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-[#D4D4D8] bg-white px-3 text-xs font-bold text-[#18181B] hover:border-[#18181B] disabled:opacity-50"
               >
-                <ImagePlus className="h-4 w-4 text-[#DC2626]" />
+                <ImagePlus className="h-4 w-4 text-[#0F294A]" />
                 <span>{uploadingImages ? "Adding..." : "Upload Photos"}</span>
               </button>
               <input
@@ -705,7 +705,7 @@ export default function AdminDashboardPage() {
                       className="h-full w-full object-cover"
                     />
                     {idx === 0 && (
-                      <span className="absolute top-1 left-1 rounded-sm bg-[#DC2626] px-1.5 py-0.5 text-[9px] font-bold text-white">
+                      <span className="absolute top-1 left-1 rounded-sm bg-[#0F294A] px-1.5 py-0.5 text-[9px] font-bold text-white">
                         COVER
                       </span>
                     )}
@@ -872,7 +872,7 @@ export default function AdminDashboardPage() {
             onClick={() => setIsFlashDeal(!isFlashDeal)}
             className={`flex min-h-[44px] w-full items-center justify-between rounded border px-3.5 text-xs font-bold ${
               isFlashDeal
-                ? "border-[#DC2626] bg-[#DC2626] text-white"
+                ? "border-[#0F294A] bg-[#0F294A] text-white"
                 : "border-[#D4D4D8] bg-white text-[#18181B]"
             }`}
           >
@@ -885,7 +885,7 @@ export default function AdminDashboardPage() {
           <button
             type="submit"
             disabled={uploadingImages}
-            className="min-h-[48px] w-full rounded bg-[#DC2626] text-sm font-bold text-white hover:bg-[#B91C1C] disabled:opacity-50"
+            className="min-h-[48px] w-full rounded bg-[#0F294A] text-sm font-bold text-white hover:bg-[#091B33] disabled:opacity-50"
           >
             {editingId ? "Save Changes" : "Publish Product"}
           </button>

@@ -115,7 +115,7 @@ export function CatalogBrowser({
               onClick={() => handleCategorySelect("all")}
               className={`min-h-[40px] shrink-0 px-1 text-xs transition ${
                 selectedCategorySlug === "all"
-                  ? "font-bold text-[#DC2626] underline decoration-2 underline-offset-8"
+                  ? "font-bold text-[#0F294A] underline decoration-2 underline-offset-8"
                   : "font-medium text-zinc-600 hover:text-[#18181B]"
               }`}
             >
@@ -131,7 +131,7 @@ export function CatalogBrowser({
                   onClick={() => handleCategorySelect(cat.slug)}
                   className={`min-h-[40px] shrink-0 px-1 text-xs transition ${
                     active
-                      ? "font-bold text-[#DC2626] underline decoration-2 underline-offset-8"
+                      ? "font-bold text-[#0F294A] underline decoration-2 underline-offset-8"
                       : "font-medium text-zinc-600 hover:text-[#18181B]"
                   }`}
                 >
@@ -175,7 +175,7 @@ export function CatalogBrowser({
             onClick={() => setFlashOnly(!flashOnly)}
             className={`min-h-[42px] rounded border px-3.5 text-xs font-semibold transition ${
               flashOnly
-                ? "border-[#DC2626] bg-[#DC2626] text-white"
+                ? "border-[#0F294A] bg-[#0F294A] text-white"
                 : "border-[#D4D4D8] bg-white text-[#18181B] hover:border-[#18181B]"
             }`}
           >
@@ -199,7 +199,7 @@ export function CatalogBrowser({
             <button
               type="button"
               onClick={() => handleCategorySelect("all")}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded border border-[#DC2626]/30 bg-red-50 px-2.5 text-xs font-semibold text-[#DC2626]"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded border border-[#0F294A]/30 bg-sky-50 px-2.5 text-xs font-semibold text-[#0F294A]"
             >
               <span>{activeCategory.name}</span>
               <span aria-hidden="true">×</span>
@@ -235,7 +235,7 @@ export function CatalogBrowser({
               setFlashOnly(false);
               setSearchQuery("");
             }}
-            className="mt-4 inline-flex min-h-[44px] items-center rounded bg-[#DC2626] px-5 text-xs font-bold text-white hover:bg-[#B91C1C]"
+            className="mt-4 inline-flex min-h-[44px] items-center rounded bg-[#0F294A] px-5 text-xs font-bold text-white hover:bg-[#091B33]"
           >
             Reset Filters
           </button>

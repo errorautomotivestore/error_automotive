@@ -61,7 +61,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${jakarta.variable} ${inter.variable}`}>
-      <body className="bg-[#F4F4F2] text-[#18181B] antialiased selection:bg-[#DC2626] selection:text-white">
+      <body className="bg-[#F4F4F2] text-[#18181B] antialiased selection:bg-[#0F294A] selection:text-white">
         <StoreProvider>
           <ServiceWorkerRegistrar />
           <Header />

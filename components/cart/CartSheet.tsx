@@ -68,7 +68,7 @@ export function CartSheet() {
               </div>
               <div className="flex justify-between border-t border-[#E4E4E7] pt-2 text-sm font-bold text-[#18181B]">
                 <span>Total Payable</span>
-                <span className="tabular-nums text-base text-[#DC2626]">
+                <span className="tabular-nums text-base text-[#0F294A]">
                   {formatInr(totalInr)}
                 </span>
               </div>
@@ -77,7 +77,7 @@ export function CartSheet() {
             <Link
               href="/checkout"
               onClick={() => setIsCartOpen(false)}
-              className="flex min-h-[46px] w-full items-center justify-center rounded bg-[#DC2626] px-4 text-xs font-bold tracking-wide text-white transition hover:bg-[#B91C1C]"
+              className="flex min-h-[46px] w-full items-center justify-center rounded bg-[#0F294A] px-4 text-xs font-bold tracking-wide text-white transition hover:bg-[#091B33]"
             >
               Proceed to Checkout (COD / UPI)
             </Link>
@@ -88,7 +88,7 @@ export function CartSheet() {
       {/* Free Shipping Bar */}
       <div className="mb-4 rounded border border-[#E4E4E7] bg-[#F4F4F2] p-3">
         <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold">
-          <Truck className="h-4 w-4 text-[#DC2626]" />
+          <Truck className="h-4 w-4 text-[#0F294A]" />
           {freeShippingRemaining === 0 && cart.length > 0 ? (
             <span className="text-emerald-700">
               Unlocked FREE Pan-India Express Shipping!
@@ -96,7 +96,7 @@ export function CartSheet() {
           ) : (
             <span className="text-[#18181B]">
               Add{" "}
-              <strong className="tabular-nums text-[#DC2626]">
+              <strong className="tabular-nums text-[#0F294A]">
                 {formatInr(freeShippingRemaining)}
               </strong>{" "}
               more for FREE Express Shipping
@@ -105,7 +105,7 @@ export function CartSheet() {
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-300">
           <div
-            className="h-full rounded-full bg-[#DC2626] transition-all"
+            className="h-full rounded-full bg-[#0F294A] transition-all"
             style={{ width: `${cart.length === 0 ? 0 : progressPct}%` }}
           />
         </div>
@@ -121,7 +121,7 @@ export function CartSheet() {
           </p>
           <p className="mt-1 max-w-xs text-xs text-zinc-500">
             Add performance mods, LEDs, or body kits and apply{" "}
-            <span className="font-bold text-[#DC2626]">{storeConfig.defaultCoupon}</span> for 10% off.
+            <span className="font-bold text-[#0F294A]">{storeConfig.defaultCoupon}</span> for 10% off.
           </p>
           <button
             type="button"
@@ -183,7 +183,7 @@ export function CartSheet() {
                     <Link
                       href={`/products/${item.slug}`}
                       onClick={() => setIsCartOpen(false)}
-                      className="line-clamp-1 text-xs font-bold text-[#18181B] hover:text-[#DC2626]"
+                      className="line-clamp-1 text-xs font-bold text-[#18181B] hover:text-[#0F294A]"
                     >
                       {item.name}
                     </Link>
@@ -195,7 +195,7 @@ export function CartSheet() {
                     type="button"
                     onClick={() => removeFromCart(item.key)}
                     aria-label={`Remove ${item.name}`}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded text-zinc-400 hover:bg-zinc-100 hover:text-[#DC2626]"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded text-zinc-400 hover:bg-zinc-100 hover:text-[#0F294A]"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

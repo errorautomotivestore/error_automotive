@@ -22,7 +22,7 @@ export function Footer() {
               <span className="block font-display text-base font-extrabold tracking-wider text-white">
                 ERROR
               </span>
-              <span className="block text-[10px] font-bold tracking-[0.22em] text-[#EF4444] uppercase">
+              <span className="block text-[10px] font-bold tracking-[0.22em] text-[#7DD3FC] uppercase">
                 AUTOMOTIVE
               </span>
             </div>
@@ -45,7 +45,7 @@ export function Footer() {
               Cart &amp; Checkout (COD / UPI)
             </Link>
             <Link href="/admin" className="inline-flex items-center gap-1.5 hover:text-white">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#EF4444]" /> Admin Dashboard
+              <ShieldCheck className="h-3.5 w-3.5 text-[#7DD3FC]" /> Admin Dashboard
             </Link>
           </div>
         </div>
@@ -72,7 +72,7 @@ export function Footer() {
             rel="noopener noreferrer"
             className="flex items-center gap-2 text-zinc-300 hover:text-white hover:underline"
           >
-            <Instagram className="h-4 w-4 text-[#EF4444]" /> {storeConfig.instagramHandle}
+            <Instagram className="h-4 w-4 text-[#7DD3FC]" /> {storeConfig.instagramHandle}
           </a>
         </div>
       </div>

@@ -43,7 +43,7 @@ export function Header() {
             <span className="block font-display text-sm font-extrabold tracking-wider text-white sm:text-base">
               ERROR
             </span>
-            <span className="block text-[9px] font-bold tracking-[0.22em] text-[#EF4444] uppercase sm:text-[10px]">
+            <span className="block text-[9px] font-bold tracking-[0.22em] text-[#7DD3FC] uppercase sm:text-[10px]">
               AUTOMOTIVE
             </span>
           </div>
@@ -103,7 +103,7 @@ export function Header() {
           <button
             type="button"
             onClick={() => setIsCartOpen(true)}
-            className="relative hidden min-h-[40px] items-center gap-2 rounded bg-[#DC2626] px-4 text-xs font-bold text-white transition hover:bg-[#B91C1C] md:inline-flex"
+            className="relative hidden min-h-[40px] items-center gap-2 rounded bg-[#0F294A] px-4 text-xs font-bold text-white transition hover:bg-[#091B33] md:inline-flex"
           >
             <ShoppingBag className="h-4 w-4" />
             <span>Cart</span>

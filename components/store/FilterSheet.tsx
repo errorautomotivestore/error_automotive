@@ -85,7 +85,7 @@ export function FilterSheet() {
           }}
           className={`flex min-h-[46px] w-full items-center justify-between rounded border px-4 text-sm font-bold transition ${
             flashOnly
-              ? "border-[#DC2626] bg-[#DC2626] text-white"
+              ? "border-[#0F294A] bg-[#0F294A] text-white"
               : "border-[#D4D4D8] bg-white text-[#18181B]"
           }`}
         >

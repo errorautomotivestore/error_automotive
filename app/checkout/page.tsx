@@ -179,7 +179,7 @@ export default function CheckoutPage() {
             contact: phone.trim(),
             email: email.trim() || storeConfig.supportEmail,
           },
-          theme: { color: "#DC2626" },
+          theme: { color: "#0F294A" },
           handler: async (response: { razorpay_payment_id?: string }) => {
             await finalizeOrder(
               "RAZORPAY",
@@ -239,7 +239,7 @@ export default function CheckoutPage() {
           </h1>
           <p className="mt-1 text-sm text-zinc-600">
             Order{" "}
-            <strong className="tabular-nums text-[#DC2626]">
+            <strong className="tabular-nums text-[#0F294A]">
               {confirmedOrder.orderNumber}
             </strong>{" "}
             is locked in for 24-hour dispatch.
@@ -263,7 +263,7 @@ export default function CheckoutPage() {
             </div>
             <div className="flex justify-between border-t border-[#E4E4E7] pt-2 text-sm font-extrabold">
               <span className="text-[#18181B]">Order Total</span>
-              <span className="tabular-nums text-[#DC2626]">
+              <span className="tabular-nums text-[#0F294A]">
                 {formatInr(confirmedOrder.totalInr)}
               </span>
             </div>
@@ -306,7 +306,7 @@ export default function CheckoutPage() {
         </p>
         <Link
           href="/products"
-          className="mt-6 inline-flex min-h-[46px] items-center gap-2 rounded bg-[#DC2626] px-6 text-xs font-bold text-white"
+          className="mt-6 inline-flex min-h-[46px] items-center gap-2 rounded bg-[#0F294A] px-6 text-xs font-bold text-white hover:bg-[#091B33]"
         >
           <ArrowLeft className="h-4 w-4" />
           Browse Catalog
@@ -322,7 +322,7 @@ export default function CheckoutPage() {
           href="/"
           className="inline-flex min-h-[42px] items-center gap-1.5 rounded border border-[#D4D4D8] bg-white px-3 text-xs font-bold text-[#18181B]"
         >
-          <ArrowLeft className="h-4 w-4 text-[#DC2626]" />
+          <ArrowLeft className="h-4 w-4 text-[#0F294A]" />
           <span>Back to Store</span>
         </Link>
 
@@ -334,7 +334,7 @@ export default function CheckoutPage() {
       {/* Free Shipping Progress Bar */}
       <div className="mb-6 rounded-md border border-[#E4E4E7] bg-white p-4">
         <div className="mb-2 flex items-center gap-2 text-xs font-bold sm:text-sm">
-          <Truck className="h-4 w-4 text-[#DC2626]" />
+          <Truck className="h-4 w-4 text-[#0F294A]" />
           {freeShippingRemaining === 0 ? (
             <span className="text-emerald-700">
               Unlocked FREE Pan-India Express Shipping!
@@ -342,7 +342,7 @@ export default function CheckoutPage() {
           ) : (
             <span className="text-[#18181B]">
               Add{" "}
-              <strong className="tabular-nums text-[#DC2626]">
+              <strong className="tabular-nums text-[#0F294A]">
                 {formatInr(freeShippingRemaining)}
               </strong>{" "}
               more for FREE Express Shipping (saves ₹{storeConfig.standardShippingInr})
@@ -351,7 +351,7 @@ export default function CheckoutPage() {
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200">
           <div
-            className="h-full rounded-full bg-[#DC2626] transition-all"
+            className="h-full rounded-full bg-[#0F294A] transition-all"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -552,7 +552,7 @@ export default function CheckoutPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="flex min-h-[50px] w-full items-center justify-center rounded bg-[#DC2626] px-6 text-sm font-extrabold text-white transition hover:bg-[#B91C1C] disabled:opacity-50"
+              className="flex min-h-[50px] w-full items-center justify-center rounded bg-[#0F294A] px-6 text-sm font-extrabold text-white transition hover:bg-[#091B33] disabled:opacity-50"
             >
               {submitting
                 ? "Confirming Order..."
@@ -660,7 +660,7 @@ export default function CheckoutPage() {
               </div>
               <div className="flex justify-between border-t border-[#E4E4E7] pt-2.5 text-base font-extrabold text-[#18181B]">
                 <span>Total Payable</span>
-                <span className="tabular-nums text-[#DC2626]">
+                <span className="tabular-nums text-[#0F294A]">
                   {formatInr(totalInr)}
                 </span>
               </div>

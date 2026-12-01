@@ -83,7 +83,7 @@ export default function ProductDetailPage({
         </p>
         <Link
           href="/products"
-          className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded bg-[#DC2626] px-5 text-sm font-bold text-white"
+          className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded bg-[#0F294A] px-5 text-sm font-bold text-white hover:bg-[#091B33]"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Catalog
@@ -192,7 +192,7 @@ export default function ProductDetailPage({
             </div>
 
             {discountPct > 0 && (
-              <span className="tabular-nums absolute top-3 left-3 rounded-sm bg-[#DC2626] px-2.5 py-1 text-xs font-bold text-white">
+              <span className="tabular-nums absolute top-3 left-3 rounded-sm bg-[#0F294A] px-2.5 py-1 text-xs font-bold text-white">
                 -{discountPct}%
               </span>
             )}
@@ -207,7 +207,7 @@ export default function ProductDetailPage({
                     onClick={() => scrollToSlide(idx)}
                     className={`h-2 rounded-full transition-all ${
                       activeSlide === idx
-                        ? "w-6 bg-[#DC2626]"
+                        ? "w-6 bg-[#0F294A]"
                         : "w-2 bg-white/50"
                     }`}
                   />
@@ -225,7 +225,7 @@ export default function ProductDetailPage({
                   onClick={() => scrollToSlide(idx)}
                   className={`h-16 w-20 shrink-0 overflow-hidden rounded border bg-[#111419] transition ${
                     activeSlide === idx
-                      ? "border-[#DC2626] ring-1 ring-[#DC2626]"
+                      ? "border-[#0F294A] ring-1 ring-[#0F294A]"
                       : "border-[#E4E4E7] opacity-75 hover:opacity-100"
                   }`}
                 >
@@ -246,7 +246,7 @@ export default function ProductDetailPage({
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href={`/products?category=${product.categorySlug}`}
-                className="rounded border border-[#E4E4E7] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#18181B] hover:border-[#DC2626] hover:text-[#DC2626]"
+                className="rounded border border-[#E4E4E7] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#18181B] hover:border-[#0F294A] hover:text-[#0F294A]"
               >
                 {product.category}
               </Link>
@@ -330,7 +330,7 @@ export default function ProductDetailPage({
             <button
               type="button"
               onClick={handleBuyNow}
-              className="flex min-h-[48px] flex-1 items-center justify-center rounded bg-[#DC2626] px-5 text-xs font-bold text-white transition hover:bg-[#B91C1C]"
+              className="flex min-h-[48px] flex-1 items-center justify-center rounded bg-[#0F294A] px-5 text-xs font-bold text-white transition hover:bg-[#091B33]"
             >
               Buy now (COD / UPI)
             </button>
@@ -349,7 +349,7 @@ export default function ProductDetailPage({
           {/* 6-Digit Pincode Delivery ETA Checker */}
           <div className="rounded-md border border-[#E4E4E7] bg-white p-4">
             <p className="mb-2 flex items-center gap-2 text-xs font-bold text-[#18181B]">
-              <MapPin className="h-4 w-4 text-[#DC2626]" />
+              <MapPin className="h-4 w-4 text-[#0F294A]" />
               Check Delivery ETA &amp; Cash on Delivery
             </p>
             <form onSubmit={handlePincodeSubmit} className="flex gap-2">
@@ -407,7 +407,7 @@ export default function ProductDetailPage({
           {/* Technical Specs */}
           <div className="rounded-md border border-[#E4E4E7] bg-white p-4">
             <p className="mb-2 flex items-center gap-2 font-display text-sm font-bold text-[#18181B]">
-              <PackageCheck className="h-4 w-4 text-[#DC2626]" />
+              <PackageCheck className="h-4 w-4 text-[#0F294A]" />
               Specifications
             </p>
             <dl className="divide-y divide-[#E4E4E7] text-xs">
@@ -443,7 +443,7 @@ export default function ProductDetailPage({
           <button
             type="button"
             onClick={handleBuyNow}
-            className="flex min-h-[44px] flex-[1.2] items-center justify-center rounded bg-[#DC2626] px-3 text-xs font-bold text-white"
+            className="flex min-h-[44px] flex-[1.2] items-center justify-center rounded bg-[#0F294A] px-3 text-xs font-bold text-white hover:bg-[#091B33]"
           >
             Buy now (COD / UPI)
           </button>
