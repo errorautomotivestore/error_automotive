@@ -3,23 +3,25 @@
 @theme {
   --font-display: var(--font-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
-  --color-concrete: #f4f4f2;
-  --color-graphite: #1c2127;
+  --color-concrete: #ffffff;
+  --color-well: #f4f5f7;
+  --color-hairline: #ecedef;
+  --color-graphite: #111318;
   --color-navy: #0f294a;
   --color-amberhead: #d97706;
 }
 
 @layer base {
   html {
-    background-color: #f4f4f2;
-    color: #18181b;
+    background-color: #ffffff;
+    color: #111318;
     overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    background-color: #f4f4f2;
-    color: #18181b;
+    background-color: #ffffff;
+    color: #111318;
     font-family: var(--font-inter), "Inter", system-ui, sans-serif;
     overflow-x: clip;
     min-height: 100dvh;

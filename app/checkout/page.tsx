@@ -1,17 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  Banknote,
   CheckCircle2,
   CreditCard,
   Lock,
   MessageCircle,
+  ShieldCheck,
   ShoppingBag,
   Tag,
   Truck,
+  UserCheck,
 } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import { buildWhatsAppUrl, formatInr, storeConfig } from "@/lib/store-config";
@@ -54,6 +55,8 @@ function loadRazorpayScript(): Promise<boolean> {
 
 export default function CheckoutPage() {
   const {
+    user,
+    profile,
     cart,
     subtotalInr,
     discountInr,
@@ -68,6 +71,10 @@ export default function CheckoutPage() {
     showToast,
   } = useStore();
 
+  const hasRazorpay = Boolean(
+    process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID?.startsWith("rzp_")
+  );
+
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -75,7 +82,8 @@ export default function CheckoutPage() {
   const [city, setCity] = useState("");
   const [stateName, setStateName] = useState("Maharashtra");
   const [pincode, setPincode] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethod>("WHATSAPP_UPI");
   const [couponInput, setCouponInput] = useState(
     appliedCoupon || storeConfig.defaultCoupon
   );
@@ -83,6 +91,20 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+
+  useEffect(() => {
+    if (profile) {
+      setCustomerName((prev) => prev || profile.fullName || "");
+      setPhone((prev) => prev || profile.phone || "");
+      setEmail((prev) => prev || profile.email || user?.email || "");
+      setAddressLine((prev) => prev || profile.addressLine || "");
+      setCity((prev) => prev || profile.city || "");
+      setStateName((prev) => profile.state || prev);
+      setPincode((prev) => prev || profile.pincode || "");
+    } else if (user?.email) {
+      setEmail((prev) => prev || user.email || "");
+    }
+  }, [profile, user?.email]);
 
   const progressPct = Math.min(
     100,
@@ -105,10 +127,11 @@ export default function CheckoutPage() {
     const orderNumber = `ERR-${Math.floor(100000 + Math.random() * 900000)}`;
     const newOrder: Order = {
       id: `ord-${Date.now()}`,
+      userId: user?.id,
       orderNumber,
       customerName: customerName.trim(),
       phone: phone.trim(),
-      email: email.trim() || undefined,
+      email: email.trim() || user?.email || undefined,
       addressLine: addressLine.trim(),
       city: city.trim(),
       state: stateName,
@@ -126,10 +149,19 @@ export default function CheckoutPage() {
       createdAt: new Date().toISOString(),
     };
 
-    await placeOrder(newOrder);
-    clearCart();
-    setConfirmedOrder(newOrder);
-    setSubmitting(false);
+    try {
+      const saved = await placeOrder(newOrder);
+      clearCart();
+      setConfirmedOrder(saved);
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : "Unable to place order right now. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
@@ -137,7 +169,7 @@ export default function CheckoutPage() {
     setFormError(null);
 
     if (cart.length === 0) {
-      setFormError("Your cart is empty.");
+      setFormError("Your bag is empty.");
       return;
     }
     if (!customerName.trim() || customerName.trim().length < 2) {
@@ -159,15 +191,10 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
 
-    if (paymentMethod === "COD") {
-      await finalizeOrder("COD", "PENDING");
-      return;
-    }
-
-    const rzpKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-    if (rzpKey && rzpKey.startsWith("rzp_")) {
+    if (paymentMethod === "RAZORPAY" && hasRazorpay) {
+      const rzpKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
       const loaded = await loadRazorpayScript();
-      if (loaded && window.Razorpay) {
+      if (loaded && window.Razorpay && rzpKey) {
         const options = {
           key: rzpKey,
           amount: totalInr * 100,
@@ -200,17 +227,17 @@ export default function CheckoutPage() {
       }
     }
 
-    await finalizeOrder("RAZORPAY", "PAID", `pay_demo_${Date.now()}`);
+    await finalizeOrder("WHATSAPP_UPI", "PENDING");
   };
 
   if (confirmedOrder) {
     const waSummary = [
-      `NEW ORDER — ${storeConfig.brandName}`,
+      `NEW PREPAID ORDER — ${storeConfig.brandName}`,
       `Order ID: ${confirmedOrder.orderNumber}`,
       `Name: ${confirmedOrder.customerName}`,
       `Phone: ${confirmedOrder.phone}`,
-      `Payment: ${confirmedOrder.paymentMethod} (${confirmedOrder.paymentStatus})`,
-      `Total: ${formatInr(confirmedOrder.totalInr)}`,
+      `Total Amount: ${formatInr(confirmedOrder.totalInr)}`,
+      `Payment Status: ${confirmedOrder.paymentStatus} (Ready to pay via UPI/WhatsApp)`,
       `Address: ${confirmedOrder.addressLine}, ${confirmedOrder.city}, ${confirmedOrder.state} - ${confirmedOrder.pincode}`,
       `Items:`,
       ...confirmedOrder.items.map(
@@ -219,50 +246,54 @@ export default function CheckoutPage() {
             i.priceInr * i.qty
           )}`
       ),
+      ``,
+      `Please share your UPI ID / QR so I can complete payment for dispatch.`,
     ].join("\n");
 
     const waHref = buildWhatsAppUrl(waSummary);
 
     return (
       <div className="mx-auto max-w-2xl px-3 py-8 sm:px-6 sm:py-12">
-        <div className="rounded-md border border-emerald-300 bg-white p-5 text-center sm:p-8">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-md bg-emerald-50 text-emerald-700">
+        <div className="rounded-2xl border border-emerald-300 bg-white p-5 text-center sm:p-8">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
             <CheckCircle2 className="h-8 w-8" />
           </div>
 
-          <span className="rounded border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-800">
-            ORDER CONFIRMED
+          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-800">
+            {confirmedOrder.paymentStatus === "PAID"
+              ? "ORDER CONFIRMED & PAID"
+              : "ORDER SAVED • COMPLETE PAYMENT ON WHATSAPP"}
           </span>
 
-          <h1 className="mt-3 font-display text-2xl font-extrabold text-[#18181B] sm:text-3xl">
+          <h1 className="mt-3 font-display text-2xl font-extrabold text-[#111318] sm:text-3xl">
             Thank You, {confirmedOrder.customerName}!
           </h1>
-          <p className="mt-1 text-sm text-zinc-600">
+          <p className="mt-1.5 text-sm text-zinc-600">
             Order{" "}
             <strong className="tabular-nums text-[#0F294A]">
               {confirmedOrder.orderNumber}
             </strong>{" "}
-            is locked in for 24-hour dispatch.
+            is saved. Chat with us on WhatsApp to complete prepaid UPI payment — we dispatch immediately after payment confirmation.
           </p>
 
-          <div className="mt-6 space-y-2 rounded border border-[#E4E4E7] bg-[#F9FAFB] p-4 text-left text-xs">
+          <div className="mt-6 space-y-2 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] p-4 text-left text-xs">
             <div className="flex justify-between">
               <span className="text-zinc-500">Payment Mode</span>
-              <span className="font-bold text-[#18181B]">
-                {confirmedOrder.paymentMethod === "COD"
-                  ? "Cash on Delivery (Pay at Doorstep)"
-                  : `Razorpay UPI/Card (${confirmedOrder.paymentStatus})`}
+              <span className="font-bold text-[#111318]">
+                {confirmedOrder.paymentMethod === "RAZORPAY"
+                  ? `Razorpay UPI/Card (${confirmedOrder.paymentStatus})`
+                  : `WhatsApp UPI Prepaid (${confirmedOrder.paymentStatus})`}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-zinc-500">Shipping To</span>
-              <span className="text-right font-semibold text-[#18181B]">
+              <span className="text-right font-semibold text-[#111318]">
                 {confirmedOrder.city}, {confirmedOrder.state} -{" "}
                 {confirmedOrder.pincode}
               </span>
             </div>
             <div className="flex justify-between border-t border-[#E4E4E7] pt-2 text-sm font-extrabold">
-              <span className="text-[#18181B]">Order Total</span>
+              <span className="text-[#111318]">Total Payable</span>
               <span className="tabular-nums text-[#0F294A]">
                 {formatInr(confirmedOrder.totalInr)}
               </span>
@@ -274,17 +305,17 @@ export default function CheckoutPage() {
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded bg-emerald-600 px-4 text-xs font-bold text-white transition hover:bg-emerald-700"
+              className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white transition hover:bg-emerald-700"
             >
               <MessageCircle className="h-4 w-4" />
-              <span>Send Order Details on WhatsApp</span>
+              <span>Chat &amp; Pay on WhatsApp</span>
             </a>
 
             <Link
-              href="/"
-              className="flex min-h-[48px] flex-1 items-center justify-center rounded border border-[#D4D4D8] bg-white px-4 text-xs font-bold text-[#18181B] hover:border-[#18181B]"
+              href={user ? "/account" : "/"}
+              className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-4 text-xs font-bold text-[#111318] hover:bg-zinc-200"
             >
-              Continue Shopping
+              {user ? "View in My Orders" : "Continue Shopping"}
             </Link>
           </div>
         </div>
@@ -295,10 +326,10 @@ export default function CheckoutPage() {
   if (cart.length === 0) {
     return (
       <div className="mx-auto flex max-w-xl flex-col items-center justify-center px-4 py-20 text-center">
-        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-md border border-[#E4E4E7] bg-white text-zinc-500">
+        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#ECEDEF] bg-[#F4F5F7] text-zinc-500">
           <ShoppingBag className="h-7 w-7" />
         </div>
-        <h1 className="font-display text-2xl font-extrabold text-[#18181B]">
+        <h1 className="font-display text-2xl font-extrabold text-[#111318]">
           Your Bag is Empty
         </h1>
         <p className="mt-2 text-sm text-zinc-500">
@@ -306,9 +337,8 @@ export default function CheckoutPage() {
         </p>
         <Link
           href="/products"
-          className="mt-6 inline-flex min-h-[46px] items-center gap-2 rounded bg-[#0F294A] px-6 text-xs font-bold text-white hover:bg-[#091B33]"
+          className="mt-6 inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#0F294A] px-6 text-xs font-bold text-white hover:bg-[#091B33]"
         >
-          <ArrowLeft className="h-4 w-4" />
           Browse Catalog
         </Link>
       </div>
@@ -316,40 +346,70 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-3 pt-4 pb-16 sm:px-6 sm:pt-6">
-      <div className="mb-5 flex items-center justify-between">
+    <div className="mx-auto max-w-6xl space-y-5 px-3 pt-4 pb-16 sm:px-6 sm:pt-6">
+      <div className="flex items-center justify-between gap-2">
         <Link
           href="/"
-          className="inline-flex min-h-[42px] items-center gap-1.5 rounded border border-[#D4D4D8] bg-white px-3 text-xs font-bold text-[#18181B]"
+          className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-zinc-600 hover:text-[#111318]"
         >
-          <ArrowLeft className="h-4 w-4 text-[#0F294A]" />
-          <span>Back to Store</span>
+          <ArrowLeft className="h-4 w-4" />
+          Back to Store
         </Link>
 
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-          <Lock className="h-3.5 w-3.5" /> 1-Page Express Checkout
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500">
+          <Lock className="h-3.5 w-3.5 text-[#0F294A]" /> Prepaid Checkout (No COD)
         </span>
       </div>
 
-      {/* Free Shipping Progress Bar */}
-      <div className="mb-6 rounded-md border border-[#E4E4E7] bg-white p-4">
-        <div className="mb-2 flex items-center gap-2 text-xs font-bold sm:text-sm">
+      {/* Account Sign-In / Verified Badge Strip */}
+      {user ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+          <div className="flex items-center gap-2 font-semibold">
+            <UserCheck className="h-4 w-4 text-emerald-700" />
+            <span>
+              Signed in as <strong>{user.email}</strong> — order will appear in My Orders
+            </span>
+          </div>
+          <Link
+            href="/account"
+            className="font-bold text-emerald-800 underline"
+          >
+            Account
+          </Link>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#ECEDEF] bg-[#F4F5F7] px-4 py-3 text-xs text-zinc-700">
+          <span>
+            Want live order tracking &amp; saved shipping details? Sign in with your verified email.
+          </span>
+          <Link
+            href="/account"
+            className="rounded-lg bg-[#0F294A] px-3 py-1.5 text-xs font-bold text-white"
+          >
+            Sign In / Sign Up
+          </Link>
+        </div>
+      )}
+
+      {/* Free Shipping Bar */}
+      <div className="rounded-2xl border border-[#ECEDEF] bg-white p-3.5">
+        <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold">
           <Truck className="h-4 w-4 text-[#0F294A]" />
           {freeShippingRemaining === 0 ? (
             <span className="text-emerald-700">
-              Unlocked FREE Pan-India Express Shipping!
+              Unlocked FREE Express Pan-India Shipping!
             </span>
           ) : (
-            <span className="text-[#18181B]">
+            <span className="text-[#111318]">
               Add{" "}
               <strong className="tabular-nums text-[#0F294A]">
                 {formatInr(freeShippingRemaining)}
               </strong>{" "}
-              more for FREE Express Shipping (saves ₹{storeConfig.standardShippingInr})
+              more for FREE Express Shipping
             </span>
           )}
         </div>
-        <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#F4F5F7]">
           <div
             className="h-full rounded-full bg-[#0F294A] transition-all"
             style={{ width: `${progressPct}%` }}
@@ -358,20 +418,19 @@ export default function CheckoutPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left: Shipping + Payment Form */}
+        {/* Left: Shipping + Prepaid Payment */}
         <form
           onSubmit={handleSubmitOrder}
           className="space-y-5 lg:col-span-7"
-          noValidate
         >
-          <div className="space-y-4 rounded-md border border-[#E4E4E7] bg-white p-4 sm:p-6">
-            <h1 className="font-display text-lg font-extrabold text-[#18181B] sm:text-xl">
-              1. Delivery Details
+          <div className="space-y-4 rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-6">
+            <h1 className="font-display text-lg font-extrabold text-[#111318] sm:text-xl">
+              Shipping Details
             </h1>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-bold text-zinc-700">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-zinc-700">
                   Full Name *
                 </label>
                 <input
@@ -380,55 +439,56 @@ export default function CheckoutPage() {
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="e.g. Rohan Sharma"
-                  className="min-h-[46px] w-full rounded border border-[#D4D4D8] bg-[#F9FAFB] px-3.5 text-base text-[#18181B] placeholder:text-zinc-400 focus:border-[#18181B] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-zinc-700">
-                  10-Digit Mobile (WhatsApp Updates) *
+                <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                  WhatsApp Mobile (10 digits) *
                 </label>
                 <input
                   type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
                   required
+                  maxLength={10}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
-                  placeholder="9876543210"
-                  className="min-h-[46px] w-full rounded border border-[#D4D4D8] bg-[#F9FAFB] px-3.5 text-base text-[#18181B] placeholder:text-zinc-400 focus:border-[#18181B] focus:outline-none"
+                  placeholder="e.g. 9820112233"
+                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
                 />
               </div>
+            </div>
 
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                Email (for Order Updates)
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                House / Street Address &amp; Landmark *
+              </label>
+              <input
+                type="text"
+                required
+                value={addressLine}
+                onChange={(e) => setAddressLine(e.target.value)}
+                placeholder="Flat / House No., Building, Road, Landmark"
+                className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <label className="mb-1 block text-xs font-bold text-zinc-700">
-                  Email (Optional)
-                </label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="rohan@example.in"
-                  className="min-h-[46px] w-full rounded border border-[#D4D4D8] bg-[#F9FAFB] px-3.5 text-base text-[#18181B] placeholder:text-zinc-400 focus:border-[#18181B] focus:outline-none"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-bold text-zinc-700">
-                  House / Street / Landmark *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={addressLine}
-                  onChange={(e) => setAddressLine(e.target.value)}
-                  placeholder="Flat 402, Torque Heights, Near Metro Station"
-                  className="min-h-[46px] w-full rounded border border-[#D4D4D8] bg-[#F9FAFB] px-3.5 text-base text-[#18181B] placeholder:text-zinc-400 focus:border-[#18181B] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-zinc-700">
+                <label className="mb-1 block text-xs font-semibold text-zinc-700">
                   City *
                 </label>
                 <input
@@ -436,35 +496,19 @@ export default function CheckoutPage() {
                   required
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  placeholder="Mumbai / Bengaluru / Delhi"
-                  className="min-h-[46px] w-full rounded border border-[#D4D4D8] bg-[#F9FAFB] px-3.5 text-base text-[#18181B] placeholder:text-zinc-400 focus:border-[#18181B] focus:outline-none"
+                  placeholder="e.g. Mumbai"
+                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-zinc-700">
-                  6-Digit PIN Code *
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  required
-                  value={pincode}
-                  onChange={(e) => setPincode(e.target.value.replace(/\D/g, ""))}
-                  placeholder="400053"
-                  className="min-h-[46px] w-full rounded border border-[#D4D4D8] bg-[#F9FAFB] px-3.5 text-base text-[#18181B] placeholder:text-zinc-400 focus:border-[#18181B] focus:outline-none"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-bold text-zinc-700">
+                <label className="mb-1 block text-xs font-semibold text-zinc-700">
                   State *
                 </label>
                 <select
                   value={stateName}
                   onChange={(e) => setStateName(e.target.value)}
-                  className="min-h-[46px] w-full rounded border border-[#D4D4D8] bg-[#F9FAFB] px-3.5 text-base text-[#18181B] focus:border-[#18181B] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
                 >
                   {INDIAN_STATES.map((st) => (
                     <option key={st} value={st}>
@@ -473,77 +517,112 @@ export default function CheckoutPage() {
                   ))}
                 </select>
               </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                  6-Digit PIN Code *
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={6}
+                  value={pincode}
+                  onChange={(e) =>
+                    setPincode(e.target.value.replace(/\D/g, ""))
+                  }
+                  placeholder="e.g. 400053"
+                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                />
+              </div>
             </div>
           </div>
 
-          {/* 2. Payment Method */}
-          <div className="space-y-3 rounded-md border border-[#E4E4E7] bg-white p-4 sm:p-6">
-            <h2 className="font-display text-lg font-extrabold text-[#18181B] sm:text-xl">
-              2. Payment Method
-            </h2>
+          {/* Payment Method: WhatsApp Prepaid Chat (No COD) */}
+          <div className="space-y-4 rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-6">
+            <div>
+              <h2 className="font-display text-lg font-extrabold text-[#111318] sm:text-xl">
+                Payment Mode (Prepaid Only)
+              </h2>
+              <p className="mt-1 text-xs text-zinc-500">
+                No Cash on Delivery. Items dispatch only after payment confirmation via WhatsApp UPI chat.
+              </p>
+            </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={() => setPaymentMethod("COD")}
-                className={`flex min-h-[66px] items-center gap-3 rounded border p-3.5 text-left transition ${
-                  paymentMethod === "COD"
-                    ? "border-[#18181B] bg-[#18181B] text-white"
-                    : "border-[#D4D4D8] bg-white text-[#18181B] hover:border-zinc-500"
+                onClick={() => setPaymentMethod("WHATSAPP_UPI")}
+                className={`flex min-h-[72px] items-center gap-3 rounded-xl border p-3.5 text-left transition ${
+                  paymentMethod === "WHATSAPP_UPI"
+                    ? "border-[#0F294A] bg-[#0F294A] text-white"
+                    : "border-[#ECEDEF] bg-[#F4F5F7] text-[#111318]"
                 }`}
               >
-                <Banknote
+                <MessageCircle
                   className={`h-6 w-6 shrink-0 ${
-                    paymentMethod === "COD" ? "text-[#F59E0B]" : "text-amber-600"
-                  }`}
-                />
-                <div>
-                  <p className="text-sm font-bold">Cash on Delivery (COD)</p>
-                  <p
-                    className={`text-[11px] ${
-                      paymentMethod === "COD" ? "text-zinc-300" : "text-zinc-500"
-                    }`}
-                  >
-                    Pay cash or UPI at doorstep • ₹0 COD Fee
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPaymentMethod("RAZORPAY")}
-                className={`flex min-h-[66px] items-center gap-3 rounded border p-3.5 text-left transition ${
-                  paymentMethod === "RAZORPAY"
-                    ? "border-[#18181B] bg-[#18181B] text-white"
-                    : "border-[#D4D4D8] bg-white text-[#18181B] hover:border-zinc-500"
-                }`}
-              >
-                <CreditCard
-                  className={`h-6 w-6 shrink-0 ${
-                    paymentMethod === "RAZORPAY"
-                      ? "text-emerald-400"
+                    paymentMethod === "WHATSAPP_UPI"
+                      ? "text-emerald-300"
                       : "text-emerald-600"
                   }`}
                 />
                 <div>
-                  <p className="text-sm font-bold">Razorpay (UPI / Cards)</p>
+                  <p className="text-sm font-bold">Pay on WhatsApp (UPI / QR)</p>
                   <p
                     className={`text-[11px] ${
-                      paymentMethod === "RAZORPAY"
-                        ? "text-zinc-300"
+                      paymentMethod === "WHATSAPP_UPI"
+                        ? "text-zinc-200"
                         : "text-zinc-500"
                     }`}
                   >
-                    GPay, PhonePe, Paytm, RuPay &amp; Cards
+                    Chat with {storeConfig.phoneDisplay}, pay UPI &amp; dispatch
                   </p>
                 </div>
               </button>
+
+              {hasRazorpay && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("RAZORPAY")}
+                  className={`flex min-h-[72px] items-center gap-3 rounded-xl border p-3.5 text-left transition ${
+                    paymentMethod === "RAZORPAY"
+                      ? "border-[#0F294A] bg-[#0F294A] text-white"
+                      : "border-[#ECEDEF] bg-[#F4F5F7] text-[#111318]"
+                  }`}
+                >
+                  <CreditCard
+                    className={`h-6 w-6 shrink-0 ${
+                      paymentMethod === "RAZORPAY"
+                        ? "text-sky-300"
+                        : "text-[#0F294A]"
+                    }`}
+                  />
+                  <div>
+                    <p className="text-sm font-bold">Razorpay (UPI / Cards)</p>
+                    <p
+                      className={`text-[11px] ${
+                        paymentMethod === "RAZORPAY"
+                          ? "text-zinc-200"
+                          : "text-zinc-500"
+                      }`}
+                    >
+                      GPay, PhonePe, Paytm, RuPay &amp; Cards
+                    </p>
+                  </div>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-start gap-2 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] p-3 text-xs text-zinc-600">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#0F294A]" />
+              <span>
+                After clicking below, your order is logged in our system and WhatsApp opens with your Order ID &amp; item list so you can pay via UPI before dispatch.
+              </span>
             </div>
 
             {formError && (
               <p
                 role="alert"
-                className="rounded border border-red-300 bg-red-50 px-3 py-2 text-xs font-bold text-[#DC2626]"
+                className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700"
               >
                 {formError}
               </p>
@@ -552,44 +631,44 @@ export default function CheckoutPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="flex min-h-[50px] w-full items-center justify-center rounded bg-[#0F294A] px-6 text-sm font-extrabold text-white transition hover:bg-[#091B33] disabled:opacity-50"
+              className="flex min-h-[50px] w-full items-center justify-center rounded-xl bg-[#0F294A] px-6 text-sm font-extrabold text-white transition hover:bg-[#091B33] disabled:opacity-50"
             >
               {submitting
-                ? "Confirming Order..."
-                : paymentMethod === "COD"
-                ? `Place COD Order • ${formatInr(totalInr)}`
-                : `Pay ${formatInr(totalInr)} via Razorpay`}
+                ? "Saving Order..."
+                : paymentMethod === "RAZORPAY" && hasRazorpay
+                ? `Pay ${formatInr(totalInr)} via Razorpay`
+                : `Confirm Order & Pay on WhatsApp • ${formatInr(totalInr)}`}
             </button>
           </div>
         </form>
 
         {/* Right: Order Summary & Coupon */}
         <aside className="space-y-4 lg:col-span-5">
-          <div className="space-y-4 rounded-md border border-[#E4E4E7] bg-white p-4 sm:p-5">
-            <h2 className="font-display text-base font-extrabold text-[#18181B] sm:text-lg">
+          <div className="space-y-4 rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-5">
+            <h2 className="font-display text-base font-extrabold text-[#111318] sm:text-lg">
               Order Summary ({cart.reduce((s, i) => s + i.qty, 0)} items)
             </h2>
 
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {cart.map((item) => (
                 <div
                   key={item.key}
-                  className="flex items-center gap-3 rounded border border-[#E4E4E7] bg-[#F9FAFB] p-2.5"
+                  className="flex items-center gap-3 rounded-xl bg-[#F4F5F7] p-2.5"
                 >
                   <img
                     src={item.image}
                     alt={item.name}
-                    className="h-14 w-14 shrink-0 rounded border border-[#E4E4E7] bg-[#111419] object-cover"
+                    className="h-14 w-14 shrink-0 rounded-lg bg-[#111419] object-cover"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-bold text-[#18181B]">
+                    <p className="truncate text-xs font-bold text-[#111318]">
                       {item.name}
                     </p>
                     <p className="text-[11px] text-zinc-500">
                       {item.variantLabel} • Qty {item.qty}
                     </p>
                   </div>
-                  <span className="tabular-nums text-xs font-extrabold text-[#18181B]">
+                  <span className="tabular-nums text-xs font-extrabold text-[#111318]">
                     {formatInr(item.priceInr * item.qty)}
                   </span>
                 </div>
@@ -598,7 +677,7 @@ export default function CheckoutPage() {
 
             {/* Coupon Box */}
             <form onSubmit={handleApplyCoupon} className="space-y-2">
-              <label className="flex items-center gap-1.5 text-xs font-bold text-amber-800">
+              <label className="flex items-center gap-1.5 text-xs font-bold text-[#0F294A]">
                 <Tag className="h-3.5 w-3.5" /> Promo Coupon
               </label>
               <div className="flex gap-2">
@@ -607,7 +686,7 @@ export default function CheckoutPage() {
                   value={couponInput}
                   onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                   placeholder={storeConfig.defaultCoupon}
-                  className="min-h-[44px] flex-1 rounded border border-[#D4D4D8] bg-[#F9FAFB] px-3 text-base font-bold uppercase text-[#18181B] placeholder:text-zinc-400 focus:border-[#18181B] focus:outline-none"
+                  className="min-h-[42px] flex-1 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base font-bold uppercase text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
                 />
                 {appliedCoupon ? (
                   <button
@@ -616,14 +695,14 @@ export default function CheckoutPage() {
                       removeCoupon();
                       setCouponFeedback("Coupon removed.");
                     }}
-                    className="min-h-[44px] rounded border border-[#D4D4D8] bg-white px-4 text-xs font-bold text-[#18181B]"
+                    className="min-h-[42px] rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-4 text-xs font-bold text-[#111318]"
                   >
                     Remove
                   </button>
                 ) : (
                   <button
                     type="submit"
-                    className="min-h-[44px] rounded bg-[#18181B] px-4 text-xs font-bold text-white"
+                    className="min-h-[42px] rounded-xl bg-[#0F294A] px-4 text-xs font-bold text-white"
                   >
                     Apply
                   </button>
@@ -637,10 +716,10 @@ export default function CheckoutPage() {
             </form>
 
             {/* Totals */}
-            <div className="space-y-1.5 border-t border-[#E4E4E7] pt-3 text-xs">
+            <div className="space-y-1.5 border-t border-[#ECEDEF] pt-3 text-xs">
               <div className="flex justify-between text-zinc-600">
                 <span>Items Subtotal</span>
-                <span className="tabular-nums font-medium text-[#18181B]">
+                <span className="tabular-nums font-medium text-[#111318]">
                   {formatInr(subtotalInr)}
                 </span>
               </div>
@@ -654,11 +733,11 @@ export default function CheckoutPage() {
               )}
               <div className="flex justify-between text-zinc-600">
                 <span>Express Pan-India Shipping</span>
-                <span className="tabular-nums font-medium text-[#18181B]">
+                <span className="tabular-nums font-medium text-[#111318]">
                   {shippingInr === 0 ? "FREE" : formatInr(shippingInr)}
                 </span>
               </div>
-              <div className="flex justify-between border-t border-[#E4E4E7] pt-2.5 text-base font-extrabold text-[#18181B]">
+              <div className="flex justify-between border-t border-[#ECEDEF] pt-2.5 text-base font-extrabold text-[#111318]">
                 <span>Total Payable</span>
                 <span className="tabular-nums text-[#0F294A]">
                   {formatInr(totalInr)}

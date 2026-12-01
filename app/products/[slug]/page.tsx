@@ -47,8 +47,8 @@ function evaluatePincodeEta(pin: string): {
   return {
     valid: true,
     zone: "Pan-India Surface/Air",
-    etaText: "Estimated delivery in 3–5 business days (COD & UPI Eligible)",
-    codAvailable: true,
+    etaText: "Estimated delivery in 3–5 business days (Prepaid via WhatsApp UPI)",
+    codAvailable: false,
   };
 }
 
@@ -332,7 +332,7 @@ export default function ProductDetailPage({
               onClick={handleBuyNow}
               className="flex min-h-[48px] flex-1 items-center justify-center rounded bg-[#0F294A] px-5 text-xs font-bold text-white transition hover:bg-[#091B33]"
             >
-              Buy now (COD / UPI)
+              Buy now (WhatsApp UPI)
             </button>
 
             <a
@@ -350,7 +350,7 @@ export default function ProductDetailPage({
           <div className="rounded-md border border-[#E4E4E7] bg-white p-4">
             <p className="mb-2 flex items-center gap-2 text-xs font-bold text-[#18181B]">
               <MapPin className="h-4 w-4 text-[#0F294A]" />
-              Check Delivery ETA &amp; Cash on Delivery
+              Check Delivery ETA &amp; Dispatch Time
             </p>
             <form onSubmit={handlePincodeSubmit} className="flex gap-2">
               <input
@@ -445,7 +445,7 @@ export default function ProductDetailPage({
             onClick={handleBuyNow}
             className="flex min-h-[44px] flex-[1.2] items-center justify-center rounded bg-[#0F294A] px-3 text-xs font-bold text-white hover:bg-[#091B33]"
           >
-            Buy now (COD / UPI)
+            Buy now (WhatsApp UPI)
           </button>
         </div>
       </div>

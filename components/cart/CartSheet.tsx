@@ -44,7 +44,7 @@ export function CartSheet() {
       open={isCartOpen}
       onClose={() => setIsCartOpen(false)}
       title={`Your Bag (${totalItems})`}
-      subtitle="COD & UPI Protected • 24H Dispatch"
+      subtitle="Prepaid via WhatsApp UPI • 24H Dispatch After Payment"
       desktopMode="drawer"
       footer={
         cart.length > 0 ? (
@@ -79,7 +79,7 @@ export function CartSheet() {
               onClick={() => setIsCartOpen(false)}
               className="flex min-h-[46px] w-full items-center justify-center rounded bg-[#0F294A] px-4 text-xs font-bold tracking-wide text-white transition hover:bg-[#091B33]"
             >
-              Proceed to Checkout (COD / UPI)
+              Proceed to Checkout (WhatsApp UPI)
             </Link>
           </div>
         ) : undefined

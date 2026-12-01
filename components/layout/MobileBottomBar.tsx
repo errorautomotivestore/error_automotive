@@ -18,13 +18,15 @@ export function MobileBottomBar() {
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="fixed right-0 bottom-0 left-0 z-40 border-t border-[#E4E4E7] bg-white/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed right-0 bottom-0 left-0 z-40 border-t border-[#ECEDEF] bg-white/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <div className="grid grid-cols-4">
         <Link
           href="/"
-          className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold ${
-            pathname === "/" ? "text-[#0F294A]" : "text-zinc-600"
+          className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] transition ${
+            pathname === "/"
+              ? "font-bold text-[#0F294A]"
+              : "font-medium text-zinc-500 hover:text-[#111318]"
           }`}
         >
           <Home className="h-5 w-5" />
@@ -34,20 +36,20 @@ export function MobileBottomBar() {
         <button
           type="button"
           onClick={() => setIsFilterOpen(true)}
-          className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold ${
+          className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] transition ${
             pathname.startsWith("/products") || pathname.startsWith("/category")
-              ? "text-[#0F294A]"
-              : "text-zinc-600 active:text-zinc-900"
+              ? "font-bold text-[#0F294A]"
+              : "font-medium text-zinc-500 hover:text-[#111318]"
           }`}
         >
           <Grid2x2 className="h-5 w-5" />
-          <span>Categories</span>
+          <span>Shop</span>
         </button>
 
         <button
           type="button"
           onClick={() => setIsCartOpen(true)}
-          className="flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold text-zinc-700 active:text-zinc-950"
+          className="flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium text-zinc-600 active:text-[#111318]"
         >
           <div className="relative">
             <ShoppingBag className="h-5 w-5" />
@@ -55,7 +57,7 @@ export function MobileBottomBar() {
               {totalItems}
             </span>
           </div>
-          <span>Cart</span>
+          <span>Bag</span>
         </button>
 
         <a
@@ -65,7 +67,7 @@ export function MobileBottomBar() {
           className="flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold text-emerald-700"
         >
           <MessageCircle className="h-5 w-5" />
-          <span>WhatsApp</span>
+          <span>Chat</span>
         </a>
       </div>
     </nav>

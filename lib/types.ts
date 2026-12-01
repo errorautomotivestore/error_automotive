@@ -59,11 +59,26 @@ export interface CartItem {
 }
 
 export type OrderStatus = "Confirmed" | "Packed" | "Dispatched" | "Delivered";
-export type PaymentMethod = "COD" | "RAZORPAY";
+export type PaymentMethod = "WHATSAPP_UPI" | "RAZORPAY" | "COD";
 export type PaymentStatus = "PENDING" | "PAID";
+export type UserRole = "customer" | "admin";
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string;
+  addressLine: string;
+  city: string;
+  state: string;
+  pincode: string;
+  role: UserRole;
+  createdAt?: string;
+}
 
 export interface Order {
   id: string;
+  userId?: string;
   orderNumber: string;
   customerName: string;
   phone: string;

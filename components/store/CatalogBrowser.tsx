@@ -106,20 +106,20 @@ export function CatalogBrowser({
 
   return (
     <div id="catalog" className="space-y-4">
-      {/* Option 4: Classic D2C Clean Text Category Strip */}
+      {/* Sticky D2C Pill/Text Filter Strip */}
       {showCategoryStrip && (
-        <div className="sticky top-[119px] z-30 -mx-3 border-y border-[#E4E4E7] bg-[#F4F4F2]/95 px-3 py-1.5 backdrop-blur-md sm:-mx-6 sm:px-6 md:top-[61px]">
-          <div className="flex gap-4 overflow-x-auto scrollbar-none">
+        <div className="sticky top-[56px] z-30 -mx-3 border-y border-[#ECEDEF] bg-white/95 px-3 py-2 backdrop-blur-md sm:-mx-6 sm:px-6">
+          <div className="flex gap-2 overflow-x-auto scrollbar-none">
             <button
               type="button"
               onClick={() => handleCategorySelect("all")}
-              className={`min-h-[40px] shrink-0 px-1 text-xs transition ${
+              className={`min-h-[36px] shrink-0 rounded-full px-3.5 text-xs transition ${
                 selectedCategorySlug === "all"
-                  ? "font-bold text-[#0F294A] underline decoration-2 underline-offset-8"
-                  : "font-medium text-zinc-600 hover:text-[#18181B]"
+                  ? "bg-[#0F294A] font-bold text-white"
+                  : "bg-[#F4F5F7] font-medium text-zinc-700 hover:bg-zinc-200 hover:text-[#111318]"
               }`}
             >
-              All Products
+              All Mods
             </button>
 
             {categories.map((cat) => {
@@ -129,13 +129,13 @@ export function CatalogBrowser({
                   key={cat.id}
                   type="button"
                   onClick={() => handleCategorySelect(cat.slug)}
-                  className={`min-h-[40px] shrink-0 px-1 text-xs transition ${
+                  className={`min-h-[36px] shrink-0 rounded-full px-3.5 text-xs transition ${
                     active
-                      ? "font-bold text-[#0F294A] underline decoration-2 underline-offset-8"
-                      : "font-medium text-zinc-600 hover:text-[#18181B]"
+                      ? "bg-[#0F294A] font-bold text-white"
+                      : "bg-[#F4F5F7] font-medium text-zinc-700 hover:bg-zinc-200 hover:text-[#111318]"
                   }`}
                 >
-                  {cat.name}
+                  {cat.shortName}
                 </button>
               );
             })}
@@ -143,14 +143,14 @@ export function CatalogBrowser({
         </div>
       )}
 
-      {/* Header & Flat D2C Sort Controls */}
+      {/* Header & Clean Sort Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#18181B] sm:text-2xl">
+          <h2 className="font-display text-lg font-extrabold tracking-tight text-[#111318] sm:text-2xl">
             {activeCategory ? activeCategory.name : "All Street & Performance Mods"}
           </h2>
           <p className="text-xs text-zinc-500">
-            <span className="tabular-nums font-semibold text-[#18181B]">
+            <span className="tabular-nums font-semibold text-[#111318]">
               {filteredAndSortedProducts.length}
             </span>{" "}
             products
@@ -162,7 +162,7 @@ export function CatalogBrowser({
             aria-label="Sort products"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
-            className="min-h-[42px] rounded border border-[#D4D4D8] bg-white px-3 text-base font-medium text-[#18181B] focus:border-[#18181B] focus:outline-none"
+            className="min-h-[40px] rounded-full border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-base font-medium text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
           >
             <option value="featured">Sort: Featured</option>
             <option value="price-asc">Price: Low to High</option>
@@ -173,10 +173,10 @@ export function CatalogBrowser({
           <button
             type="button"
             onClick={() => setFlashOnly(!flashOnly)}
-            className={`min-h-[42px] rounded border px-3.5 text-xs font-semibold transition ${
+            className={`min-h-[40px] rounded-full border px-3.5 text-xs font-semibold transition ${
               flashOnly
                 ? "border-[#0F294A] bg-[#0F294A] text-white"
-                : "border-[#D4D4D8] bg-white text-[#18181B] hover:border-[#18181B]"
+                : "border-[#ECEDEF] bg-[#F4F5F7] text-[#111318] hover:bg-zinc-200"
             }`}
           >
             On Sale
@@ -185,7 +185,7 @@ export function CatalogBrowser({
           <button
             type="button"
             onClick={() => setIsFilterOpen(true)}
-            className="min-h-[42px] rounded border border-[#D4D4D8] bg-white px-3.5 text-xs font-semibold text-[#18181B] hover:border-[#18181B] md:hidden"
+            className="min-h-[40px] rounded-full border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-xs font-semibold text-[#111318] hover:bg-zinc-200 md:hidden"
           >
             Categories
           </button>

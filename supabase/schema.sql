@@ -1,9 +1,76 @@
--- ERROR AUTOMOTIVE - Supabase PostgreSQL Schema (Category -> Product Architecture)
--- Run this in Supabase SQL Editor when connecting a live database.
--- Note: The app automatically falls back to local seed data & localStorage when env vars are omitted.
+-- ERROR AUTOMOTIVE - Supabase PostgreSQL Schema & Verified Auth Setup
+-- Run this in Supabase SQL Editor.
 
 create extension if not exists "pgcrypto";
 
+-- 1. User Profiles (linked to Supabase Auth with Verified Email)
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text unique not null,
+  full_name text not null default '',
+  phone text not null default '',
+  address_line text not null default '',
+  city text not null default '',
+  state text not null default 'Maharashtra',
+  pincode text not null default '',
+  role text not null default 'customer' check (role in ('customer', 'admin')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.profiles
+    where id = auth.uid()
+      and role = 'admin'
+  );
+$$;
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  assigned_role text := 'customer';
+begin
+  if lower(coalesce(new.email, '')) = 'errorautomotive.store@gmail.com' then
+    assigned_role := 'admin';
+  end if;
+
+  insert into public.profiles (id, email, full_name, phone, role)
+  values (
+    new.id,
+    lower(coalesce(new.email, '')),
+    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
+    coalesce(new.raw_user_meta_data ->> 'phone', ''),
+    assigned_role
+  )
+  on conflict (id) do update
+    set email = excluded.email,
+        full_name = case when excluded.full_name <> '' then excluded.full_name else public.profiles.full_name end,
+        phone = case when excluded.phone <> '' then excluded.phone else public.profiles.phone end,
+        role = case when lower(excluded.email) = 'errorautomotive.store@gmail.com' then 'admin' else public.profiles.role end,
+        updated_at = now();
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- 2. Categories Table
 create table if not exists public.categories (
   id uuid primary key default gen_random_uuid(),
   slug text unique not null,
@@ -14,6 +81,7 @@ create table if not exists public.categories (
   created_at timestamptz not null default now()
 );
 
+-- 3. Products Table
 create table if not exists public.products (
   id uuid primary key default gen_random_uuid(),
   slug text unique not null,
@@ -41,8 +109,10 @@ create table if not exists public.products (
 create index if not exists idx_products_category_slug on public.products (category_slug);
 create index if not exists idx_products_flash_deal on public.products (is_flash_deal);
 
+-- 4. Orders Table (WhatsApp Prepaid & UPI Verification Workflow — No COD)
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete set null,
   order_number text unique not null,
   customer_name text not null,
   phone text not null,
@@ -57,7 +127,7 @@ create table if not exists public.orders (
   shipping_inr integer not null default 0,
   total_inr integer not null,
   coupon_code text,
-  payment_method text not null check (payment_method in ('COD', 'RAZORPAY')),
+  payment_method text not null default 'WHATSAPP_UPI' check (payment_method in ('WHATSAPP_UPI', 'RAZORPAY', 'COD')),
   payment_status text not null default 'PENDING' check (payment_status in ('PENDING', 'PAID')),
   razorpay_payment_id text,
   status text not null default 'Confirmed' check (status in ('Confirmed', 'Packed', 'Dispatched', 'Delivered')),
@@ -66,48 +136,86 @@ create table if not exists public.orders (
 
 create index if not exists idx_orders_created_at on public.orders (created_at desc);
 create index if not exists idx_orders_status on public.orders (status);
+create index if not exists idx_orders_user_id on public.orders (user_id);
 
+-- 5. Row Level Security (Strict Production Policies)
+alter table public.profiles enable row level security;
 alter table public.categories enable row level security;
 alter table public.products enable row level security;
 alter table public.orders enable row level security;
 
+-- Profiles: User reads/updates own profile; Admin reads all; role cannot be self-elevated
+drop policy if exists "Read own profile or admin" on public.profiles;
+create policy "Read own profile or admin" on public.profiles
+  for select using (auth.uid() = id or public.is_admin());
+
+drop policy if exists "Update own profile safely" on public.profiles;
+create policy "Update own profile safely" on public.profiles
+  for update using (auth.uid() = id)
+  with check (
+    auth.uid() = id
+    and role = (select p.role from public.profiles p where p.id = auth.uid())
+  );
+
+-- Categories: Public read, Admin manage
+drop policy if exists "Public read categories" on public.categories;
+drop policy if exists "Anon manage categories (restrict in production)" on public.categories;
+drop policy if exists "Admin manage categories" on public.categories;
 create policy "Public read categories" on public.categories
   for select using (true);
+create policy "Admin manage categories" on public.categories
+  for all using (public.is_admin()) with check (public.is_admin());
 
-create policy "Anon manage categories (restrict in production)" on public.categories
-  for all using (true) with check (true);
-
+-- Products: Public read, Admin manage
+drop policy if exists "Public read products" on public.products;
+drop policy if exists "Anon manage products (restrict in production)" on public.products;
+drop policy if exists "Admin manage products" on public.products;
 create policy "Public read products" on public.products
   for select using (true);
+create policy "Admin manage products" on public.products
+  for all using (public.is_admin()) with check (public.is_admin());
 
-create policy "Anon manage products (restrict in production)" on public.products
-  for all using (true) with check (true);
+-- Orders: Insert for verified users/guests; Read own orders or Admin; Update Admin only
+drop policy if exists "Public create orders" on public.orders;
+drop policy if exists "Read and update orders (restrict in production)" on public.orders;
+drop policy if exists "Update orders (restrict in production)" on public.orders;
+drop policy if exists "Create orders" on public.orders;
+drop policy if exists "Read own orders or admin" on public.orders;
+drop policy if exists "Admin update orders" on public.orders;
 
-create policy "Public create orders" on public.orders
-  for insert with check (true);
+create policy "Create orders" on public.orders
+  for insert with check (user_id is null or auth.uid() = user_id);
 
-create policy "Read and update orders (restrict in production)" on public.orders
-  for select using (true);
+create policy "Read own orders or admin" on public.orders
+  for select using (auth.uid() = user_id or public.is_admin());
 
-create policy "Update orders (restrict in production)" on public.orders
-  for update using (true) with check (true);
+create policy "Admin update orders" on public.orders
+  for update using (public.is_admin()) with check (public.is_admin());
 
--- Explicit privileges required for Supabase PostgREST (anon / authenticated roles)
+-- Explicit PostgREST privileges
 grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on public.categories to anon, authenticated;
-grant select, insert, update, delete on public.products to anon, authenticated;
-grant select, insert, update, delete on public.orders to anon, authenticated;
+grant select, update on public.profiles to authenticated;
+grant select on public.categories, public.products to anon, authenticated;
+grant insert, update, delete on public.categories, public.products to authenticated;
+grant insert on public.orders to anon, authenticated;
+grant select, update on public.orders to authenticated;
 
--- Optional Supabase Storage bucket for Admin multi-image product uploads
+-- 6. Storage Bucket for Product Gallery Images
 insert into storage.buckets (id, name, public)
 values ('product-images', 'product-images', true)
 on conflict (id) do nothing;
 
+drop policy if exists "Public read product images" on storage.objects;
+drop policy if exists "Upload product images (restrict in production)" on storage.objects;
+drop policy if exists "Delete product images (restrict in production)" on storage.objects;
+drop policy if exists "Admin upload product images" on storage.objects;
+drop policy if exists "Admin delete product images" on storage.objects;
+
 create policy "Public read product images" on storage.objects
   for select using (bucket_id = 'product-images');
 
-create policy "Upload product images (restrict in production)" on storage.objects
-  for insert with check (bucket_id = 'product-images');
+create policy "Admin upload product images" on storage.objects
+  for insert with check (bucket_id = 'product-images' and public.is_admin());
 
-create policy "Delete product images (restrict in production)" on storage.objects
-  for delete using (bucket_id = 'product-images');
+create policy "Admin delete product images" on storage.objects
+  for delete using (bucket_id = 'product-images' and public.is_admin());

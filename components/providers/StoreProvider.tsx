@@ -8,6 +8,7 @@ import React, {
   useMemo,
   useState,
 } from "react";
+import type { User } from "@supabase/supabase-js";
 import {
   createOrder,
   deleteCategoryById,
@@ -15,25 +16,36 @@ import {
   fetchCategories,
   fetchOrders,
   fetchProducts,
+  fetchUserProfile,
+  isAdminEmail,
   saveCategory,
   saveProduct,
+  syncSeedCatalogToDb,
+  updateOrderPaymentStatus,
   updateOrderStatus,
 } from "@/lib/data-service";
 import { SEED_PRODUCTS } from "@/lib/seed-products";
 import { DEFAULT_CATEGORIES, storeConfig } from "@/lib/store-config";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import {
   CartItem,
   CategoryItem,
   Order,
   OrderStatus,
+  PaymentStatus,
   Product,
   SortOption,
+  UserProfile,
 } from "@/lib/types";
 
 const CART_STORAGE_KEY = "error_auto_cart_v1";
 const COUPON_STORAGE_KEY = "error_auto_coupon_v1";
 
 interface StoreContextValue {
+  user: User | null;
+  profile: UserProfile | null;
+  isAdmin: boolean;
+  authLoading: boolean;
   categories: CategoryItem[];
   products: Product[];
   orders: Order[];
@@ -75,6 +87,13 @@ interface StoreContextValue {
   upsertCategory: (category: CategoryItem) => Promise<void>;
   removeCategory: (categoryId: string) => Promise<void>;
   changeOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
+  changeOrderPaymentStatus: (
+    orderId: string,
+    paymentStatus: PaymentStatus
+  ) => Promise<void>;
+  syncDefaultCatalog: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+  signOut: () => Promise<void>;
   refreshData: () => Promise<void>;
   showToast: (msg: string) => void;
 }
@@ -82,6 +101,9 @@ interface StoreContextValue {
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
   const [products, setProducts] = useState<Product[]>(SEED_PRODUCTS);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -96,26 +118,53 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
+  const isAdmin = useMemo(
+    () => Boolean(profile?.role === "admin" || isAdminEmail(user?.email)),
+    [profile?.role, user?.email]
+  );
+
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
   }, []);
 
   useEffect(() => {
     if (!toastMessage) return;
-    const t = setTimeout(() => setToastMessage(null), 2800);
+    const t = setTimeout(() => setToastMessage(null), 3200);
     return () => clearTimeout(t);
   }, [toastMessage]);
 
-  const refreshData = useCallback(async () => {
-    const [loadedCategories, loadedProducts, loadedOrders] = await Promise.all([
+  const loadSessionAndCatalog = useCallback(async (activeUser: User | null) => {
+    const [loadedCategories, loadedProducts] = await Promise.all([
       fetchCategories(),
       fetchProducts(),
-      fetchOrders(),
     ]);
     setCategories(loadedCategories);
     setProducts(loadedProducts);
-    setOrders(loadedOrders);
+
+    if (activeUser) {
+      const prof = await fetchUserProfile(activeUser.id);
+      setProfile(prof);
+      const adminFlag = Boolean(
+        prof?.role === "admin" || isAdminEmail(activeUser.email)
+      );
+      const loadedOrders = await fetchOrders(activeUser.id, adminFlag);
+      setOrders(loadedOrders);
+    } else {
+      setProfile(null);
+      const localGuestOrders = await fetchOrders(null, false);
+      setOrders(localGuestOrders);
+    }
   }, []);
+
+  const refreshProfile = useCallback(async () => {
+    if (!user) return;
+    const prof = await fetchUserProfile(user.id);
+    setProfile(prof);
+  }, [user]);
+
+  const refreshData = useCallback(async () => {
+    await loadSessionAndCatalog(user);
+  }, [loadSessionAndCatalog, user]);
 
   useEffect(() => {
     try {
@@ -127,8 +176,46 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // Ignore malformed storage
     }
     setHydrated(true);
-    void refreshData();
-  }, [refreshData]);
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setAuthLoading(false);
+      void loadSessionAndCatalog(null);
+      return;
+    }
+
+    let mounted = true;
+
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!mounted) return;
+        const sessionUser = data.session?.user ?? null;
+        setUser(sessionUser);
+        setAuthLoading(false);
+        void loadSessionAndCatalog(sessionUser);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setAuthLoading(false);
+        void loadSessionAndCatalog(null);
+      });
+
+    const { data: authSub } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (!mounted) return;
+        const nextUser = session?.user ?? null;
+        setUser(nextUser);
+        setAuthLoading(false);
+        void loadSessionAndCatalog(nextUser);
+      }
+    );
+
+    return () => {
+      mounted = false;
+      authSub.subscription.unsubscribe();
+    };
+  }, [loadSessionAndCatalog]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -138,6 +225,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // Ignore storage errors
     }
   }, [cart, hydrated]);
+
+  const signOut = useCallback(async () => {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    setUser(null);
+    setProfile(null);
+    showToast("Signed out");
+  }, [showToast]);
 
   const addToCart = useCallback(
     (
@@ -267,60 +364,151 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     storeConfig.freeShippingThresholdInr - afterDiscount
   );
 
-  const placeOrder = useCallback(async (order: Order) => {
-    const saved = await createOrder(order);
-    setOrders((prev) => [saved, ...prev]);
-    return saved;
-  }, []);
+  const placeOrder = useCallback(
+    async (order: Order) => {
+      try {
+        const orderWithUser: Order = {
+          ...order,
+          userId: order.userId || user?.id,
+        };
+        const saved = await createOrder(orderWithUser);
+        setOrders((prev) => [saved, ...prev]);
+        return saved;
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Could not save order to DB.";
+        showToast(msg);
+        throw err;
+      }
+    },
+    [showToast, user?.id]
+  );
 
   const upsertProduct = useCallback(
     async (product: Product) => {
-      const updated = await saveProduct(product);
-      setProducts(updated);
-      showToast(`Saved product: ${product.name}`);
+      try {
+        const updated = await saveProduct(product);
+        setProducts(updated);
+        showToast(`Saved to DB: ${product.name}`);
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Failed to save product to DB.";
+        showToast(msg);
+        throw err;
+      }
     },
     [showToast]
   );
 
   const removeProduct = useCallback(
     async (productId: string) => {
-      const updated = await deleteProductById(productId);
-      setProducts(updated);
-      showToast("Product deleted");
+      try {
+        const updated = await deleteProductById(productId);
+        setProducts(updated);
+        showToast("Product removed from DB");
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Failed to delete product from DB.";
+        showToast(msg);
+        throw err;
+      }
     },
     [showToast]
   );
 
   const upsertCategory = useCallback(
     async (category: CategoryItem) => {
-      const updated = await saveCategory(category);
-      setCategories(updated);
-      showToast(`Saved category: ${category.name}`);
+      try {
+        const updated = await saveCategory(category);
+        setCategories(updated);
+        showToast(`Saved category to DB: ${category.name}`);
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Failed to save category to DB.";
+        showToast(msg);
+        throw err;
+      }
     },
     [showToast]
   );
 
   const removeCategory = useCallback(
     async (categoryId: string) => {
-      const updated = await deleteCategoryById(categoryId);
-      setCategories(updated);
-      showToast("Category removed");
+      try {
+        const updated = await deleteCategoryById(categoryId);
+        setCategories(updated);
+        showToast("Category removed from DB");
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Failed to delete category.";
+        showToast(msg);
+        throw err;
+      }
     },
     [showToast]
   );
 
   const changeOrderStatus = useCallback(
     async (orderId: string, status: OrderStatus) => {
-      const updated = await updateOrderStatus(orderId, status);
-      setOrders(updated);
-      showToast(`Order marked ${status}`);
+      try {
+        const updated = await updateOrderStatus(orderId, status, orders);
+        setOrders(updated);
+        showToast(`Order marked ${status}`);
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Failed to update order status.";
+        showToast(msg);
+      }
     },
-    [showToast]
+    [orders, showToast]
   );
+
+  const changeOrderPaymentStatus = useCallback(
+    async (orderId: string, paymentStatus: PaymentStatus) => {
+      try {
+        const updated = await updateOrderPaymentStatus(
+          orderId,
+          paymentStatus,
+          orders
+        );
+        setOrders(updated);
+        showToast(
+          paymentStatus === "PAID"
+            ? "Payment confirmed (PAID)"
+            : "Payment marked PENDING"
+        );
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Failed to update payment status.";
+        showToast(msg);
+      }
+    },
+    [orders, showToast]
+  );
+
+  const syncDefaultCatalog = useCallback(async () => {
+    try {
+      const res = await syncSeedCatalogToDb();
+      await loadSessionAndCatalog(user);
+      showToast(
+        `Synced ${res.categoriesCount} categories & ${res.productsCount} products to DB`
+      );
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Catalog DB sync failed.";
+      showToast(msg);
+    }
+  }, [loadSessionAndCatalog, showToast, user]);
 
   return (
     <StoreContext.Provider
       value={{
+        user,
+        profile,
+        isAdmin,
+        authLoading,
         categories,
         products,
         orders,
@@ -357,6 +545,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         upsertCategory,
         removeCategory,
         changeOrderStatus,
+        changeOrderPaymentStatus,
+        syncDefaultCatalog,
+        refreshProfile,
+        signOut,
         refreshData,
         showToast,
       }}
@@ -366,10 +558,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded border border-[#2A3039] bg-[#1C2127] px-4 py-2 text-xs font-semibold text-white shadow-xl"
+          className="fixed top-16 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-800 bg-[#111318] px-4 py-2 text-xs font-semibold text-white shadow-xl"
         >
-          <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[#7DD3FC]" />
-          {toastMessage}
+          <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-[#7DD3FC]" />
+          <span className="truncate">{toastMessage}</span>
         </div>
       )}
     </StoreContext.Provider>

@@ -30,19 +30,19 @@ export const metadata: Metadata = {
     template: `%s | ${storeConfig.brandName}`,
   },
   description:
-    "Aftermarket car modification & performance accessories. Body kits, LED lighting, air intakes, caliper covers, gear knobs & audio. COD & UPI available.",
+    "Aftermarket car modification & performance accessories. Body kits, LED lighting, air intakes, caliper covers, gear knobs & audio. Prepaid WhatsApp UPI checkout.",
   applicationName: storeConfig.brandName,
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: storeConfig.brandName,
   },
 };
@@ -51,7 +51,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#1C2127",
+  themeColor: "#FFFFFF",
 };
 
 export default function RootLayout({
@@ -61,7 +61,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${jakarta.variable} ${inter.variable}`}>
-      <body className="bg-[#F4F4F2] text-[#18181B] antialiased selection:bg-[#0F294A] selection:text-white">
+      <body className="bg-white text-[#111318] antialiased selection:bg-[#0F294A] selection:text-white">
         <StoreProvider>
           <ServiceWorkerRegistrar />
           <Header />

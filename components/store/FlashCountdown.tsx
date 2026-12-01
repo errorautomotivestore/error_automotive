@@ -34,8 +34,8 @@ export function FlashCountdown({ endsAt }: { endsAt?: string }) {
   }, [endsAt]);
 
   return (
-    <span className="tabular-nums inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
-      <Clock className="h-3.5 w-3.5" />
+    <span className="tabular-nums inline-flex items-center gap-1.5 rounded-full border border-[#0F294A]/15 bg-[#F4F5F7] px-3 py-1 text-[11px] font-bold text-[#0F294A]">
+      <Clock className="h-3.5 w-3.5 text-[#0F294A]" />
       <span>Ends in {remainingText}</span>
     </span>
   );

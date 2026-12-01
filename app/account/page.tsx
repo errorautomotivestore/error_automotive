@@ -1,0 +1,757 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  CheckCircle2,
+  LogOut,
+  Mail,
+  MessageCircle,
+  Package,
+  ShieldCheck,
+  UserCheck,
+} from "lucide-react";
+import { useStore } from "@/components/providers/StoreProvider";
+import { updateUserProfile } from "@/lib/data-service";
+import { buildWhatsAppUrl, formatInr, storeConfig } from "@/lib/store-config";
+import { getSupabaseClient } from "@/lib/supabase-client";
+
+const INDIAN_STATES = [
+  "Maharashtra",
+  "Delhi NCR",
+  "Karnataka",
+  "Tamil Nadu",
+  "Telangana",
+  "Gujarat",
+  "Kerala",
+  "Uttar Pradesh",
+  "Rajasthan",
+  "West Bengal",
+  "Punjab",
+  "Haryana",
+  "Madhya Pradesh",
+  "Other Indian State",
+];
+
+export default function AccountPage() {
+  const {
+    user,
+    profile,
+    isAdmin,
+    authLoading,
+    orders,
+    refreshProfile,
+    signOut,
+    showToast,
+  } = useStore();
+
+  const [authTab, setAuthTab] = useState<"signin" | "signup" | "reset">(
+    "signin"
+  );
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authSuccess, setAuthSuccess] = useState<string | null>(null);
+  const [needsVerificationEmail, setNeedsVerificationEmail] = useState<
+    string | null
+  >(null);
+
+  // Editable Profile Shipping Form
+  const [editName, setEditName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+  const [editCity, setEditCity] = useState("");
+  const [editState, setEditState] = useState("Maharashtra");
+  const [editPincode, setEditPincode] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  useEffect(() => {
+    if (profile) {
+      setEditName(profile.fullName || "");
+      setEditPhone(profile.phone || "");
+      setEditAddress(profile.addressLine || "");
+      setEditCity(profile.city || "");
+      setEditState(profile.state || "Maharashtra");
+      setEditPincode(profile.pincode || "");
+    }
+  }, [profile]);
+
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthSuccess(null);
+    setNeedsVerificationEmail(null);
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setAuthError("Supabase Auth is not configured.");
+      return;
+    }
+
+    setAuthSubmitting(true);
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
+    setAuthSubmitting(false);
+
+    if (error) {
+      if (error.message.toLowerCase().includes("email not confirmed")) {
+        setNeedsVerificationEmail(email.trim().toLowerCase());
+        setAuthError(
+          "Your email is not verified yet. Please click the verification link sent to your inbox."
+        );
+      } else {
+        setAuthError(error.message);
+      }
+      return;
+    }
+
+    showToast("Signed in successfully");
+  };
+
+  const handleSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthSuccess(null);
+    setNeedsVerificationEmail(null);
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setAuthError("Supabase Auth is not configured.");
+      return;
+    }
+
+    if (password.length < 6) {
+      setAuthError("Password must be at least 6 characters.");
+      return;
+    }
+
+    setAuthSubmitting(true);
+    const cleanEmail = email.trim().toLowerCase();
+    const redirectTo =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/auth/callback`
+        : undefined;
+
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: {
+        emailRedirectTo: redirectTo,
+        data: {
+          full_name: fullName.trim(),
+          phone: phone.trim(),
+        },
+      },
+    });
+    setAuthSubmitting(false);
+
+    if (error) {
+      setAuthError(error.message);
+      return;
+    }
+
+    if (data.user && data.session) {
+      showToast("Account created & signed in!");
+    } else {
+      setNeedsVerificationEmail(cleanEmail);
+      setAuthSuccess(
+        `Verification email sent to ${cleanEmail}. Check your inbox (and spam folder) and click the verification link before signing in.`
+      );
+      setAuthTab("signin");
+    }
+  };
+
+  const handleResendVerification = async () => {
+    const targetEmail = needsVerificationEmail || email.trim().toLowerCase();
+    if (!targetEmail) return;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    setAuthSubmitting(true);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: targetEmail,
+      options: {
+        emailRedirectTo:
+          typeof window !== "undefined"
+            ? `${window.location.origin}/auth/callback`
+            : undefined,
+      },
+    });
+    setAuthSubmitting(false);
+
+    if (error) {
+      setAuthError(error.message);
+    } else {
+      setAuthSuccess(`Fresh verification email sent to ${targetEmail}.`);
+      setAuthError(null);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthSuccess(null);
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    setAuthSubmitting(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      email.trim().toLowerCase(),
+      {
+        redirectTo:
+          typeof window !== "undefined"
+            ? `${window.location.origin}/auth/callback`
+            : undefined,
+      }
+    );
+    setAuthSubmitting(false);
+
+    if (error) {
+      setAuthError(error.message);
+    } else {
+      setAuthSuccess("Password reset link sent to your email.");
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setSavingProfile(true);
+    try {
+      await updateUserProfile(user.id, {
+        fullName: editName.trim(),
+        phone: editPhone.trim(),
+        addressLine: editAddress.trim(),
+        city: editCity.trim(),
+        state: editState,
+        pincode: editPincode.trim(),
+      });
+      await refreshProfile();
+      showToast("Saved shipping profile to DB");
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Could not save profile."
+      );
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  if (authLoading) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center text-sm text-zinc-500">
+        Loading account...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-md px-3 py-8 sm:px-6 sm:py-12">
+        <div className="rounded-2xl border border-[#ECEDEF] bg-white p-5 shadow-xs sm:p-7">
+          <div className="text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#F4F5F7] text-[#0F294A]">
+              <Mail className="h-6 w-6" />
+            </div>
+            <h1 className="font-display text-xl font-extrabold text-[#111318]">
+              {authTab === "signin"
+                ? "Sign In to Error Automotive"
+                : authTab === "signup"
+                ? "Create Verified Account"
+                : "Reset Your Password"}
+            </h1>
+            <p className="mt-1 text-xs text-zinc-500">
+              Email verified signup &bull; Track orders &amp; save shipping details
+            </p>
+          </div>
+
+          {/* Auth Tab Toggle */}
+          <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-[#F4F5F7] p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthTab("signin");
+                setAuthError(null);
+              }}
+              className={`min-h-[38px] rounded-lg text-xs font-bold transition ${
+                authTab === "signin"
+                  ? "bg-white text-[#111318] shadow-xs"
+                  : "text-zinc-600"
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthTab("signup");
+                setAuthError(null);
+              }}
+              className={`min-h-[38px] rounded-lg text-xs font-bold transition ${
+                authTab === "signup"
+                  ? "bg-white text-[#111318] shadow-xs"
+                  : "text-zinc-600"
+              }`}
+            >
+              Sign Up (Verify Email)
+            </button>
+          </div>
+
+          {authSuccess && (
+            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-900">
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                <span>{authSuccess}</span>
+              </div>
+            </div>
+          )}
+
+          {authError && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700"
+            >
+              {authError}
+            </div>
+          )}
+
+          {needsVerificationEmail && (
+            <button
+              type="button"
+              onClick={handleResendVerification}
+              disabled={authSubmitting}
+              className="mt-3 w-full rounded-xl border border-[#0F294A]/25 bg-sky-50 py-2.5 text-xs font-bold text-[#0F294A] hover:bg-sky-100"
+            >
+              Resend Verification Email to {needsVerificationEmail}
+            </button>
+          )}
+
+          {authTab === "signin" && (
+            <form onSubmit={handleSignIn} className="mt-5 space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={authSubmitting}
+                className="min-h-[46px] w-full rounded-xl bg-[#0F294A] text-xs font-extrabold text-white hover:bg-[#091B33] disabled:opacity-50"
+              >
+                {authSubmitting ? "Signing In..." : "Sign In"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthTab("reset");
+                  setAuthError(null);
+                  setAuthSuccess(null);
+                }}
+                className="w-full py-1 text-center text-xs font-semibold text-zinc-500 hover:text-[#0F294A]"
+              >
+                Forgot password?
+              </button>
+            </form>
+          )}
+
+          {authTab === "signup" && (
+            <form onSubmit={handleSignUp} className="mt-5 space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="e.g. Rohan Sharma"
+                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                  WhatsApp / Mobile Number
+                </label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) =>
+                    setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
+                  }
+                  placeholder="10-digit mobile number"
+                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                  Email Address *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                  Create Password (min 6 chars) *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={authSubmitting}
+                className="min-h-[46px] w-full rounded-xl bg-[#0F294A] text-xs font-extrabold text-white hover:bg-[#091B33] disabled:opacity-50"
+              >
+                {authSubmitting
+                  ? "Creating Account..."
+                  : "Create Account & Send Verification Email"}
+              </button>
+            </form>
+          )}
+
+          {authTab === "reset" && (
+            <form onSubmit={handleResetPassword} className="mt-5 space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                  Account Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={authSubmitting}
+                className="min-h-[46px] w-full rounded-xl bg-[#0F294A] text-xs font-extrabold text-white hover:bg-[#091B33] disabled:opacity-50"
+              >
+                Send Password Reset Email
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthTab("signin")}
+                className="w-full py-1 text-center text-xs font-semibold text-zinc-500 hover:text-[#111318]"
+              >
+                Back to Sign In
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6 px-3 py-6 sm:px-6 sm:py-10">
+      {/* Header Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-6">
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0F294A] text-white">
+            <UserCheck className="h-6 w-6" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-lg font-extrabold text-[#111318] sm:text-xl">
+                {profile?.fullName || user.email}
+              </h1>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                <CheckCircle2 className="h-3 w-3" /> Email Verified
+              </span>
+              {isAdmin && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#0F294A] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                  <ShieldCheck className="h-3 w-3" /> Store Admin
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-zinc-500">{user.email}</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 text-xs font-bold text-white hover:bg-[#091B33]"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              <span>Admin Console</span>
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={signOut}
+            className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-xs font-bold text-[#111318] hover:bg-zinc-200"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Saved Shipping Profile */}
+        <form
+          onSubmit={handleSaveProfile}
+          className="space-y-3 rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-5 lg:col-span-5"
+        >
+          <h2 className="font-display text-base font-extrabold text-[#111318]">
+            Saved Shipping Details
+          </h2>
+          <p className="text-xs text-zinc-500">
+            Auto-fills your checkout form automatically.
+          </p>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-zinc-700">
+              Full Name
+            </label>
+            <input
+              type="text"
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-zinc-700">
+              WhatsApp Mobile (10 digits)
+            </label>
+            <input
+              type="tel"
+              value={editPhone}
+              onChange={(e) =>
+                setEditPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
+              }
+              className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-zinc-700">
+              Street Address
+            </label>
+            <input
+              type="text"
+              value={editAddress}
+              onChange={(e) => setEditAddress(e.target.value)}
+              placeholder="House / Flat, Street, Landmark"
+              className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                City
+              </label>
+              <input
+                type="text"
+                value={editCity}
+                onChange={(e) => setEditCity(e.target.value)}
+                className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                PIN Code
+              </label>
+              <input
+                type="text"
+                maxLength={6}
+                value={editPincode}
+                onChange={(e) =>
+                  setEditPincode(e.target.value.replace(/\D/g, ""))
+                }
+                className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-zinc-700">
+              State
+            </label>
+            <select
+              value={editState}
+              onChange={(e) => setEditState(e.target.value)}
+              className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+            >
+              {INDIAN_STATES.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingProfile}
+            className="min-h-[44px] w-full rounded-xl bg-[#0F294A] text-xs font-bold text-white hover:bg-[#091B33] disabled:opacity-50"
+          >
+            {savingProfile ? "Saving..." : "Save Shipping Profile"}
+          </button>
+        </form>
+
+        {/* My Orders History */}
+        <section className="space-y-3 lg:col-span-7">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-display text-base font-extrabold text-[#111318]">
+              <Package className="h-4 w-4 text-[#0F294A]" />
+              My Orders ({orders.length})
+            </h2>
+            <Link
+              href="/products"
+              className="text-xs font-bold text-[#0F294A] hover:underline"
+            >
+              Shop More →
+            </Link>
+          </div>
+
+          {orders.length === 0 ? (
+            <div className="rounded-2xl border border-[#ECEDEF] bg-white p-8 text-center">
+              <p className="font-display text-sm font-bold text-[#111318]">
+                No orders yet
+              </p>
+              <p className="mt-1 text-xs text-zinc-500">
+                Your confirmed WhatsApp / UPI orders will appear here.
+              </p>
+              <Link
+                href="/products"
+                className="mt-4 inline-flex min-h-[40px] items-center rounded-xl bg-[#0F294A] px-4 text-xs font-bold text-white"
+              >
+                Browse Mods
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {orders.map((order) => {
+                const payHref = buildWhatsAppUrl(
+                  `Hi ${storeConfig.brandName}, checking payment/dispatch for Order ${order.orderNumber} (Total: ${formatInr(order.totalInr)}).`
+                );
+
+                return (
+                  <div
+                    key={order.id}
+                    className="rounded-2xl border border-[#ECEDEF] bg-white p-4 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="tabular-nums font-display text-sm font-extrabold text-[#0F294A]">
+                          {order.orderNumber}
+                        </span>
+                        <span className="ml-2 text-[11px] text-zinc-500">
+                          {new Date(order.createdAt).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                            order.paymentStatus === "PAID"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-amber-50 text-amber-800"
+                          }`}
+                        >
+                          {order.paymentStatus === "PAID"
+                            ? "Payment Verified"
+                            : "Payment Pending on WhatsApp"}
+                        </span>
+                        <span className="rounded-full bg-[#F4F5F7] px-2.5 py-0.5 text-[10px] font-bold text-[#111318]">
+                          {order.status}
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-zinc-700">
+                      {order.items
+                        .map((i) => `${i.qty}× ${i.name} (${i.variantLabel})`)
+                        .join(", ")}
+                    </p>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#ECEDEF] pt-2.5">
+                      <span className="tabular-nums text-sm font-extrabold text-[#111318]">
+                        {formatInr(order.totalInr)}
+                      </span>
+
+                      <a
+                        href={payHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>
+                          {order.paymentStatus === "PAID"
+                            ? "Track via WhatsApp"
+                            : "Pay via WhatsApp"}
+                        </span>
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

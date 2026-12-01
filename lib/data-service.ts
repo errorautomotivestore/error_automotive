@@ -1,11 +1,25 @@
 import { SEED_PRODUCTS } from "./seed-products";
-import { DEFAULT_CATEGORIES } from "./store-config";
+import { DEFAULT_CATEGORIES, storeConfig } from "./store-config";
 import { getSupabaseClient } from "./supabase-client";
-import { CategoryItem, Order, OrderStatus, Product } from "./types";
+import {
+  CategoryItem,
+  Order,
+  OrderStatus,
+  PaymentStatus,
+  Product,
+  UserProfile,
+} from "./types";
 
 const PRODUCTS_STORAGE_KEY = "error_auto_products_v4";
 const CATEGORIES_STORAGE_KEY = "error_auto_categories_v1";
-const ORDERS_STORAGE_KEY = "error_auto_orders_v2";
+const ORDERS_STORAGE_KEY = "error_auto_orders_v3";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(val?: string | null): boolean {
+  return Boolean(val && UUID_REGEX.test(val));
+}
 
 interface DbCategoryRow {
   id: string;
@@ -41,6 +55,7 @@ interface DbProductRow {
 
 interface DbOrderRow {
   id: string;
+  user_id: string | null;
   order_number: string;
   customer_name: string;
   phone: string;
@@ -56,9 +71,22 @@ interface DbOrderRow {
   total_inr: number;
   coupon_code: string | null;
   payment_method: Order["paymentMethod"];
-  payment_status: Order["paymentStatus"];
+  payment_status: PaymentStatus;
   razorpay_payment_id: string | null;
   status: OrderStatus;
+  created_at: string;
+}
+
+interface DbProfileRow {
+  id: string;
+  email: string;
+  full_name: string;
+  phone: string;
+  address_line: string;
+  city: string;
+  state: string;
+  pincode: string;
+  role: "customer" | "admin";
   created_at: string;
 }
 
@@ -100,7 +128,7 @@ function mapRowToProduct(row: DbProductRow): Product {
 
 function mapProductToRow(product: Product) {
   return {
-    id: product.id.startsWith("prod-") ? undefined : product.id,
+    ...(isUuid(product.id) ? { id: product.id } : {}),
     slug: product.slug,
     sku: product.sku,
     name: product.name,
@@ -125,6 +153,7 @@ function mapProductToRow(product: Product) {
 function mapRowToOrder(row: DbOrderRow): Order {
   return {
     id: row.id,
+    userId: row.user_id || undefined,
     orderNumber: row.order_number,
     customerName: row.customer_name,
     phone: row.phone,
@@ -143,6 +172,21 @@ function mapRowToOrder(row: DbOrderRow): Order {
     paymentStatus: row.payment_status,
     razorpayPaymentId: row.razorpay_payment_id || undefined,
     status: row.status,
+    createdAt: row.created_at,
+  };
+}
+
+function mapRowToProfile(row: DbProfileRow): UserProfile {
+  return {
+    id: row.id,
+    email: row.email,
+    fullName: row.full_name || "",
+    phone: row.phone || "",
+    addressLine: row.address_line || "",
+    city: row.city || "",
+    state: row.state || "Maharashtra",
+    pincode: row.pincode || "",
+    role: row.role || "customer",
     createdAt: row.created_at,
   };
 }
@@ -195,56 +239,15 @@ function writeLocalProducts(products: Product[]) {
   }
 }
 
-const DEFAULT_SAMPLE_ORDERS: Order[] = [
-  {
-    id: "ord-sample-01",
-    orderNumber: "ERR-849201",
-    customerName: "Aarav Mehta",
-    phone: "9820112233",
-    email: "aarav.m@example.in",
-    addressLine: "402 Torque Residency, Link Road, Andheri West",
-    city: "Mumbai",
-    state: "Maharashtra",
-    pincode: "400053",
-    items: [
-      {
-        key: "prod-01::Piano Gloss Black",
-        productId: "prod-01",
-        slug: "double-chin-gloss-front-splitter-lip",
-        sku: "ERR-KIT-001",
-        name: "Double-Chin Front Splitter Lip (Gloss Black)",
-        category: "Body Kits & Exterior",
-        image: "/products/splitter.jpg",
-        variantLabel: "Piano Gloss Black",
-        priceInr: 2899,
-        mrpInr: 4999,
-        qty: 1,
-      },
-    ],
-    subtotalInr: 2899,
-    discountInr: 290,
-    shippingInr: 0,
-    totalInr: 2609,
-    couponCode: "ERROR10",
-    paymentMethod: "COD",
-    paymentStatus: "PENDING",
-    status: "Packed",
-    createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
-  },
-];
-
 function readLocalOrders(): Order[] {
-  if (typeof window === "undefined") return DEFAULT_SAMPLE_ORDERS;
+  if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(ORDERS_STORAGE_KEY);
-    if (!raw) {
-      window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(DEFAULT_SAMPLE_ORDERS));
-      return DEFAULT_SAMPLE_ORDERS;
-    }
+    if (!raw) return [];
     const parsed = JSON.parse(raw) as Order[];
-    return Array.isArray(parsed) ? parsed : DEFAULT_SAMPLE_ORDERS;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return DEFAULT_SAMPLE_ORDERS;
+    return [];
   }
 }
 
@@ -257,40 +260,78 @@ function writeLocalOrders(orders: Order[]) {
   }
 }
 
+export async function fetchUserProfile(userId: string): Promise<UserProfile | null> {
+  const supabase = getSupabaseClient();
+  if (!supabase || !userId) return null;
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (error || !data) {
+    return null;
+  }
+  return mapRowToProfile(data as DbProfileRow);
+}
+
+export async function updateUserProfile(
+  userId: string,
+  patch: Partial<Omit<UserProfile, "id" | "email" | "role" | "createdAt">>
+): Promise<UserProfile> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  const payload = {
+    ...(patch.fullName !== undefined ? { full_name: patch.fullName } : {}),
+    ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
+    ...(patch.addressLine !== undefined ? { address_line: patch.addressLine } : {}),
+    ...(patch.city !== undefined ? { city: patch.city } : {}),
+    ...(patch.state !== undefined ? { state: patch.state } : {}),
+    ...(patch.pincode !== undefined ? { pincode: patch.pincode } : {}),
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .update(payload)
+    .eq("id", userId)
+    .select("*")
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || "Failed to save profile.");
+  }
+  return mapRowToProfile(data as DbProfileRow);
+}
+
 export async function fetchCategories(): Promise<CategoryItem[]> {
   const supabase = getSupabaseClient();
   if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("categories")
-        .select("*")
-        .order("created_at", { ascending: true });
-      if (!error && data && data.length > 0) {
-        const mapped = (data as DbCategoryRow[]).map(mapRowToCategory);
-        writeLocalCategories(mapped);
-        return mapped;
-      }
-    } catch {
-      // Fallback to local categories
+    const { data, error } = await supabase
+      .from("categories")
+      .select("*")
+      .order("created_at", { ascending: true });
+    if (!error && data && data.length > 0) {
+      const mapped = (data as DbCategoryRow[]).map(mapRowToCategory);
+      writeLocalCategories(mapped);
+      return mapped;
     }
   }
   return readLocalCategories();
 }
 
 export async function saveCategory(category: CategoryItem): Promise<CategoryItem[]> {
-  const current = readLocalCategories();
-  const exists = current.findIndex((c) => c.id === category.id || c.slug === category.slug);
-  const updated =
-    exists >= 0
-      ? current.map((c, idx) => (idx === exists ? category : c))
-      : [...current, category];
-  writeLocalCategories(updated);
-
   const supabase = getSupabaseClient();
   if (supabase) {
-    try {
-      await supabase.from("categories").upsert(
+    const { data, error } = await supabase
+      .from("categories")
+      .upsert(
         {
+          ...(isUuid(category.id) ? { id: category.id } : {}),
           slug: category.slug,
           name: category.name,
           short_name: category.shortName,
@@ -298,53 +339,93 @@ export async function saveCategory(category: CategoryItem): Promise<CategoryItem
           image: category.image,
         },
         { onConflict: "slug" }
-      );
-    } catch {
-      // Saved locally
+      )
+      .select("*")
+      .single();
+
+    if (error) {
+      throw new Error(error.message);
     }
+
+    const saved = mapRowToCategory(data as DbCategoryRow);
+    const current = await fetchCategories();
+    const next = current.some((c) => c.slug === saved.slug)
+      ? current.map((c) => (c.slug === saved.slug ? saved : c))
+      : [...current, saved];
+    writeLocalCategories(next);
+    return next;
   }
+
+  const current = readLocalCategories();
+  const exists = current.findIndex((c) => c.id === category.id || c.slug === category.slug);
+  const updated =
+    exists >= 0
+      ? current.map((c, idx) => (idx === exists ? category : c))
+      : [...current, category];
+  writeLocalCategories(updated);
   return updated;
 }
 
 export async function deleteCategoryById(categoryId: string): Promise<CategoryItem[]> {
   const current = readLocalCategories();
   const target = current.find((c) => c.id === categoryId);
-  const updated = current.filter((c) => c.id !== categoryId);
-  const next = updated.length > 0 ? updated : DEFAULT_CATEGORIES;
-  writeLocalCategories(next);
 
   const supabase = getSupabaseClient();
   if (supabase && target) {
-    try {
-      await supabase.from("categories").delete().eq("slug", target.slug);
-    } catch {
-      // Already deleted locally
+    const { error } = await supabase.from("categories").delete().eq("slug", target.slug);
+    if (error) {
+      throw new Error(error.message);
     }
   }
+
+  const updated = current.filter((c) => c.id !== categoryId);
+  const next = updated.length > 0 ? updated : DEFAULT_CATEGORIES;
+  writeLocalCategories(next);
   return next;
 }
 
 export async function fetchProducts(): Promise<Product[]> {
   const supabase = getSupabaseClient();
   if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("products")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (!error && data && data.length > 0) {
-        const mapped = (data as DbProductRow[]).map(mapRowToProduct);
-        writeLocalProducts(mapped);
-        return mapped;
-      }
-    } catch {
-      // Fallback to local seed
+    const { data, error } = await supabase
+      .from("products")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (!error && data && data.length > 0) {
+      const mapped = (data as DbProductRow[]).map(mapRowToProduct);
+      writeLocalProducts(mapped);
+      return mapped;
     }
   }
   return readLocalProducts();
 }
 
 export async function saveProduct(product: Product): Promise<Product[]> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("products")
+      .upsert(mapProductToRow(product), { onConflict: "slug" })
+      .select("*")
+      .single();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    const saved = mapRowToProduct(data as DbProductRow);
+    const current = readLocalProducts();
+    const existsIndex = current.findIndex(
+      (p) => p.id === product.id || p.slug === saved.slug || p.id === saved.id
+    );
+    const updatedList =
+      existsIndex >= 0
+        ? current.map((p, i) => (i === existsIndex ? saved : p))
+        : [saved, ...current];
+    writeLocalProducts(updatedList);
+    return updatedList;
+  }
+
   const current = readLocalProducts();
   const existsIndex = current.findIndex((p) => p.id === product.id);
   const updatedList =
@@ -352,33 +433,85 @@ export async function saveProduct(product: Product): Promise<Product[]> {
       ? current.map((p) => (p.id === product.id ? product : p))
       : [product, ...current];
   writeLocalProducts(updatedList);
-
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    try {
-      await supabase.from("products").upsert(mapProductToRow(product), { onConflict: "slug" });
-    } catch {
-      // Already saved locally
-    }
-  }
   return updatedList;
 }
 
 export async function deleteProductById(productId: string): Promise<Product[]> {
   const current = readLocalProducts();
   const target = current.find((p) => p.id === productId);
-  const updatedList = current.filter((p) => p.id !== productId);
-  writeLocalProducts(updatedList);
 
   const supabase = getSupabaseClient();
   if (supabase && target) {
-    try {
-      await supabase.from("products").delete().eq("slug", target.slug);
-    } catch {
-      // Already deleted locally
+    const query = isUuid(target.id)
+      ? supabase.from("products").delete().eq("id", target.id)
+      : supabase.from("products").delete().eq("slug", target.slug);
+    const { error } = await query;
+    if (error) {
+      throw new Error(error.message);
     }
   }
+
+  const updatedList = current.filter((p) => p.id !== productId);
+  writeLocalProducts(updatedList);
   return updatedList;
+}
+
+export async function syncSeedCatalogToDb(): Promise<{
+  categoriesCount: number;
+  productsCount: number;
+}> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  const catPayload = DEFAULT_CATEGORIES.map((c) => ({
+    slug: c.slug,
+    name: c.name,
+    short_name: c.shortName,
+    description: c.description,
+    image: c.image,
+  }));
+
+  const { error: catErr } = await supabase
+    .from("categories")
+    .upsert(catPayload, { onConflict: "slug" });
+  if (catErr) {
+    throw new Error(`Category sync failed: ${catErr.message}`);
+  }
+
+  const prodPayload = SEED_PRODUCTS.map((p) => ({
+    slug: p.slug,
+    sku: p.sku,
+    name: p.name,
+    category: p.category,
+    category_slug: p.categorySlug,
+    description: p.description,
+    mrp_inr: p.mrpInr,
+    sale_price_inr: p.salePriceInr,
+    images: p.images,
+    variants: p.variants,
+    is_flash_deal: p.isFlashDeal,
+    flash_deal_ends_at: p.flashDealEndsAt || null,
+    rating: p.rating,
+    review_count: p.reviewCount,
+    in_stock: p.inStock,
+    stock_count: p.stockCount,
+    badge: p.badge || null,
+    specs: p.specs,
+  }));
+
+  const { error: prodErr } = await supabase
+    .from("products")
+    .upsert(prodPayload, { onConflict: "slug" });
+  if (prodErr) {
+    throw new Error(`Product sync failed: ${prodErr.message}`);
+  }
+
+  return {
+    categoriesCount: catPayload.length,
+    productsCount: prodPayload.length,
+  };
 }
 
 function compressImageToDataUrl(file: File, maxWidth = 1000, quality = 0.82): Promise<string> {
@@ -412,54 +545,57 @@ function compressImageToDataUrl(file: File, maxWidth = 1000, quality = 0.82): Pr
 export async function uploadProductImage(file: File): Promise<string> {
   const supabase = getSupabaseClient();
   if (supabase) {
-    try {
-      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-      const filePath = `products/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const { error } = await supabase.storage
-        .from("product-images")
-        .upload(filePath, file, { cacheControl: "3600", upsert: false });
-      if (!error) {
-        const { data } = supabase.storage.from("product-images").getPublicUrl(filePath);
-        if (data?.publicUrl) {
-          return data.publicUrl;
-        }
+    const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const filePath = `products/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const { error } = await supabase.storage
+      .from("product-images")
+      .upload(filePath, file, { cacheControl: "3600", upsert: false });
+    if (!error) {
+      const { data } = supabase.storage.from("product-images").getPublicUrl(filePath);
+      if (data?.publicUrl) {
+        return data.publicUrl;
       }
-    } catch {
-      // Fall back to compressed local data URL
     }
   }
   return compressImageToDataUrl(file);
 }
 
-export async function fetchOrders(): Promise<Order[]> {
+export async function fetchOrders(
+  userId?: string | null,
+  isAdmin = false
+): Promise<Order[]> {
   const supabase = getSupabaseClient();
   if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from("orders")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (!error && data) {
-        const mapped = (data as DbOrderRow[]).map(mapRowToOrder);
-        writeLocalOrders(mapped);
-        return mapped;
-      }
-    } catch {
-      // Fallback to local orders
+    if (!userId && !isAdmin) {
+      return readLocalOrders();
+    }
+
+    let query = supabase
+      .from("orders")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (!isAdmin && userId) {
+      query = query.eq("user_id", userId);
+    }
+
+    const { data, error } = await query;
+    if (!error && data) {
+      return (data as DbOrderRow[]).map(mapRowToOrder);
     }
   }
   return readLocalOrders();
 }
 
 export async function createOrder(order: Order): Promise<Order> {
-  const current = readLocalOrders();
-  const updated = [order, ...current];
-  writeLocalOrders(updated);
-
   const supabase = getSupabaseClient();
+  let savedOrder = order;
+
   if (supabase) {
-    try {
-      await supabase.from("orders").insert({
+    const { data, error } = await supabase
+      .from("orders")
+      .insert({
+        user_id: order.userId || null,
         order_number: order.orderNumber,
         customer_name: order.customerName,
         phone: order.phone,
@@ -478,26 +614,72 @@ export async function createOrder(order: Order): Promise<Order> {
         payment_status: order.paymentStatus,
         razorpay_payment_id: order.razorpayPaymentId || null,
         status: order.status,
-      });
-    } catch {
-      // Already saved locally
+      })
+      .select("*")
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    if (data) {
+      savedOrder = mapRowToOrder(data as DbOrderRow);
     }
   }
-  return order;
+
+  const current = readLocalOrders();
+  writeLocalOrders([savedOrder, ...current]);
+  return savedOrder;
 }
 
-export async function updateOrderStatus(orderId: string, status: OrderStatus): Promise<Order[]> {
-  const current = readLocalOrders();
-  const updated = current.map((o) => (o.id === orderId ? { ...o, status } : o));
-  writeLocalOrders(updated);
-
+export async function updateOrderStatus(
+  orderId: string,
+  status: OrderStatus,
+  currentOrders: Order[]
+): Promise<Order[]> {
   const supabase = getSupabaseClient();
-  if (supabase) {
-    try {
-      await supabase.from("orders").update({ status }).eq("id", orderId);
-    } catch {
-      // Already updated locally
+  if (supabase && isUuid(orderId)) {
+    const { error } = await supabase
+      .from("orders")
+      .update({ status })
+      .eq("id", orderId);
+    if (error) {
+      throw new Error(error.message);
     }
   }
+
+  const updated = currentOrders.map((o) =>
+    o.id === orderId ? { ...o, status } : o
+  );
+  writeLocalOrders(updated);
   return updated;
+}
+
+export async function updateOrderPaymentStatus(
+  orderId: string,
+  paymentStatus: PaymentStatus,
+  currentOrders: Order[]
+): Promise<Order[]> {
+  const supabase = getSupabaseClient();
+  if (supabase && isUuid(orderId)) {
+    const { error } = await supabase
+      .from("orders")
+      .update({ payment_status: paymentStatus })
+      .eq("id", orderId);
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  const updated = currentOrders.map((o) =>
+    o.id === orderId ? { ...o, paymentStatus } : o
+  );
+  writeLocalOrders(updated);
+  return updated;
+}
+
+export function isAdminEmail(email?: string | null): boolean {
+  return Boolean(
+    email && email.trim().toLowerCase() === storeConfig.adminEmail.toLowerCase()
+  );
 }
