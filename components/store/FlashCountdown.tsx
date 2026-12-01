@@ -22,7 +22,6 @@ export function FlashCountdown({ endsAt }: { endsAt?: string }) {
     const tick = () => {
       const diff = targetMs - Date.now();
       if (diff <= 0) {
-        // Keep rolling 6h window for continuous demo flash deals
         setRemainingText("05:59:59");
       } else {
         setRemainingText(formatRemaining(diff));
@@ -35,7 +34,7 @@ export function FlashCountdown({ endsAt }: { endsAt?: string }) {
   }, [endsAt]);
 
   return (
-    <span className="tabular-nums inline-flex items-center gap-1 rounded-lg border border-[#F59E0B]/40 bg-[#F59E0B]/15 px-2.5 py-1 text-[11px] font-bold text-[#F59E0B]">
+    <span className="tabular-nums inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
       <Clock className="h-3.5 w-3.5" />
       <span>Ends in {remainingText}</span>
     </span>

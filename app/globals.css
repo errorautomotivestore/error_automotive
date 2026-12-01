@@ -3,24 +3,23 @@
 @theme {
   --font-display: var(--font-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
-  --color-asphalt: #090b0e;
-  --color-gunmetal: #13171f;
-  --color-borderline: #222834;
-  --color-racing: #ef4444;
-  --color-amberhead: #f59e0b;
+  --color-concrete: #f4f4f2;
+  --color-graphite: #1c2127;
+  --color-racing: #dc2626;
+  --color-amberhead: #d97706;
 }
 
 @layer base {
   html {
-    background-color: #090b0e;
-    color: #f8fafc;
+    background-color: #f4f4f2;
+    color: #18181b;
     overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    background-color: #090b0e;
-    color: #f8fafc;
+    background-color: #f4f4f2;
+    color: #18181b;
     font-family: var(--font-inter), "Inter", system-ui, sans-serif;
     overflow-x: clip;
     min-height: 100dvh;
@@ -53,23 +52,4 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
-}
-
-@keyframes ticker-slide {
-  0% {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  12% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  88% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
 }

@@ -15,18 +15,18 @@ function ProductsContent() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 px-3 pt-4 pb-12 sm:px-6 sm:pt-6">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-400">
-        <Link href="/" className="hover:text-white">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-zinc-500">
+        <Link href="/" className="hover:text-[#18181B]">
           Home
         </Link>
         <ChevronRight className="h-3.5 w-3.5" />
-        <Link href="/products" className="hover:text-white">
+        <Link href="/products" className="hover:text-[#18181B]">
           Products
         </Link>
         {activeCat && (
           <>
             <ChevronRight className="h-3.5 w-3.5" />
-            <span className="font-semibold text-white">{activeCat.name}</span>
+            <span className="font-semibold text-[#18181B]">{activeCat.name}</span>
           </>
         )}
       </nav>
@@ -44,7 +44,7 @@ export default function ProductsPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-7xl px-4 py-12 text-sm text-slate-400">
+        <div className="mx-auto max-w-7xl px-4 py-12 text-sm text-zinc-500">
           Loading catalog...
         </div>
       }

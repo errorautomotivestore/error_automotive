@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Flame, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import { ProductCard } from "@/components/store/ProductCard";
 import { SortOption } from "@/lib/types";
@@ -107,17 +106,17 @@ export function CatalogBrowser({
 
   return (
     <div id="catalog" className="space-y-4">
-      {/* Sticky Borderless Category Filter Strip */}
+      {/* Option 4: Classic D2C Clean Text Category Strip */}
       {showCategoryStrip && (
-        <div className="sticky top-[121px] z-30 -mx-3 bg-[#090B0E]/95 px-3 py-2 backdrop-blur-md sm:-mx-6 sm:px-6 md:top-[64px]">
-          <div className="flex gap-2 overflow-x-auto scrollbar-none">
+        <div className="sticky top-[119px] z-30 -mx-3 border-y border-[#E4E4E7] bg-[#F4F4F2]/95 px-3 py-1.5 backdrop-blur-md sm:-mx-6 sm:px-6 md:top-[61px]">
+          <div className="flex gap-4 overflow-x-auto scrollbar-none">
             <button
               type="button"
               onClick={() => handleCategorySelect("all")}
-              className={`min-h-[38px] shrink-0 rounded-md px-3 text-xs font-medium transition ${
+              className={`min-h-[40px] shrink-0 px-1 text-xs transition ${
                 selectedCategorySlug === "all"
-                  ? "bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/35"
-                  : "text-slate-400 hover:text-white"
+                  ? "font-bold text-[#DC2626] underline decoration-2 underline-offset-8"
+                  : "font-medium text-zinc-600 hover:text-[#18181B]"
               }`}
             >
               All Products
@@ -130,10 +129,10 @@ export function CatalogBrowser({
                   key={cat.id}
                   type="button"
                   onClick={() => handleCategorySelect(cat.slug)}
-                  className={`min-h-[38px] shrink-0 rounded-md px-3 text-xs font-medium transition ${
+                  className={`min-h-[40px] shrink-0 px-1 text-xs transition ${
                     active
-                      ? "bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/35"
-                      : "text-slate-400 hover:text-white"
+                      ? "font-bold text-[#DC2626] underline decoration-2 underline-offset-8"
+                      : "font-medium text-zinc-600 hover:text-[#18181B]"
                   }`}
                 >
                   {cat.name}
@@ -144,14 +143,14 @@ export function CatalogBrowser({
         </div>
       )}
 
-      {/* Header & Sort Controls */}
+      {/* Header & Flat D2C Sort Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
         <div>
-          <h2 className="font-display text-lg font-bold text-white sm:text-2xl">
+          <h2 className="font-display text-lg font-bold text-[#18181B] sm:text-2xl">
             {activeCategory ? activeCategory.name : "All Street & Performance Mods"}
           </h2>
-          <p className="text-xs text-slate-400">
-            <span className="tabular-nums font-semibold text-slate-200">
+          <p className="text-xs text-zinc-500">
+            <span className="tabular-nums font-semibold text-[#18181B]">
               {filteredAndSortedProducts.length}
             </span>{" "}
             products
@@ -163,7 +162,7 @@ export function CatalogBrowser({
             aria-label="Sort products"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
-            className="min-h-[44px] rounded-md border border-white/10 bg-[#0E1116] px-3 text-base font-medium text-white focus:border-white/30 focus:outline-none"
+            className="min-h-[42px] rounded border border-[#D4D4D8] bg-white px-3 text-base font-medium text-[#18181B] focus:border-[#18181B] focus:outline-none"
           >
             <option value="featured">Sort: Featured</option>
             <option value="price-asc">Price: Low to High</option>
@@ -174,23 +173,21 @@ export function CatalogBrowser({
           <button
             type="button"
             onClick={() => setFlashOnly(!flashOnly)}
-            className={`flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition ${
+            className={`min-h-[42px] rounded border px-3.5 text-xs font-semibold transition ${
               flashOnly
-                ? "border-[#EF4444]/60 bg-[#EF4444]/15 text-[#EF4444]"
-                : "border-white/10 bg-transparent text-slate-300 hover:text-white"
+                ? "border-[#DC2626] bg-[#DC2626] text-white"
+                : "border-[#D4D4D8] bg-white text-[#18181B] hover:border-[#18181B]"
             }`}
           >
-            <Flame className="h-3.5 w-3.5" />
-            <span>On Sale</span>
+            On Sale
           </button>
 
           <button
             type="button"
             onClick={() => setIsFilterOpen(true)}
-            className="flex min-h-[44px] items-center gap-1.5 rounded-md border border-white/10 bg-transparent px-3 text-xs font-medium text-slate-200 hover:border-white/30 md:hidden"
+            className="min-h-[42px] rounded border border-[#D4D4D8] bg-white px-3.5 text-xs font-semibold text-[#18181B] hover:border-[#18181B] md:hidden"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span>Filter</span>
+            Categories
           </button>
         </div>
       </div>
@@ -202,7 +199,7 @@ export function CatalogBrowser({
             <button
               type="button"
               onClick={() => handleCategorySelect("all")}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-[#EF4444]/15 px-2.5 text-xs font-semibold text-[#EF4444]"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded border border-[#DC2626]/30 bg-red-50 px-2.5 text-xs font-semibold text-[#DC2626]"
             >
               <span>{activeCategory.name}</span>
               <span aria-hidden="true">×</span>
@@ -212,7 +209,7 @@ export function CatalogBrowser({
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md bg-[#141820] px-2.5 text-xs font-semibold text-slate-200"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded border border-[#D4D4D8] bg-white px-2.5 text-xs font-semibold text-[#18181B]"
             >
               <span>&ldquo;{searchQuery}&rdquo;</span>
               <span aria-hidden="true">×</span>
@@ -221,13 +218,13 @@ export function CatalogBrowser({
         </div>
       )}
 
-      {/* Grid */}
+      {/* Product Grid */}
       {filteredAndSortedProducts.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-xl bg-[#11141B] px-4 py-14 text-center">
-          <p className="font-display text-base font-bold text-white">
+        <div className="flex flex-col items-center justify-center rounded-md border border-[#E4E4E7] bg-white px-4 py-14 text-center">
+          <p className="font-display text-base font-bold text-[#18181B]">
             No products matched your filter
           </p>
-          <p className="mt-1 max-w-md text-xs text-slate-400">
+          <p className="mt-1 max-w-md text-xs text-zinc-500">
             Clear your search query or switch back to All Products to browse the full catalog.
           </p>
           <button
@@ -238,10 +235,9 @@ export function CatalogBrowser({
               setFlashOnly(false);
               setSearchQuery("");
             }}
-            className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#EF4444] px-5 text-xs font-bold text-white"
+            className="mt-4 inline-flex min-h-[44px] items-center rounded bg-[#DC2626] px-5 text-xs font-bold text-white hover:bg-[#B91C1C]"
           >
-            <RotateCcw className="h-4 w-4" />
-            <span>Reset Filters</span>
+            Reset Filters
           </button>
         </div>
       ) : (

@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
   Minus,
   Plus,
   ShoppingBag,
@@ -44,32 +43,32 @@ export function CartSheet() {
     <ResponsiveSheet
       open={isCartOpen}
       onClose={() => setIsCartOpen(false)}
-      title={`Your Garage Bag (${totalItems})`}
+      title={`Your Bag (${totalItems})`}
       subtitle="COD & UPI Protected • 24H Dispatch"
       desktopMode="drawer"
       footer={
         cart.length > 0 ? (
           <div className="space-y-3">
             <div className="space-y-1 text-xs">
-              <div className="flex justify-between text-slate-400">
+              <div className="flex justify-between text-zinc-600">
                 <span>Subtotal</span>
-                <span className="tabular-nums text-white">{formatInr(subtotalInr)}</span>
+                <span className="tabular-nums font-medium text-[#18181B]">{formatInr(subtotalInr)}</span>
               </div>
               {discountInr > 0 && (
-                <div className="flex justify-between text-emerald-400">
+                <div className="flex justify-between text-emerald-700">
                   <span>Coupon ({appliedCoupon})</span>
-                  <span className="tabular-nums">-{formatInr(discountInr)}</span>
+                  <span className="tabular-nums font-semibold">-{formatInr(discountInr)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-slate-400">
+              <div className="flex justify-between text-zinc-600">
                 <span>Pan-India Shipping</span>
-                <span className="tabular-nums text-white">
+                <span className="tabular-nums font-medium text-[#18181B]">
                   {shippingInr === 0 ? "FREE" : formatInr(shippingInr)}
                 </span>
               </div>
-              <div className="flex justify-between border-t border-[#222834] pt-2 text-sm font-bold text-white">
+              <div className="flex justify-between border-t border-[#E4E4E7] pt-2 text-sm font-bold text-[#18181B]">
                 <span>Total Payable</span>
-                <span className="tabular-nums text-base text-[#F59E0B]">
+                <span className="tabular-nums text-base text-[#DC2626]">
                   {formatInr(totalInr)}
                 </span>
               </div>
@@ -78,36 +77,35 @@ export function CartSheet() {
             <Link
               href="/checkout"
               onClick={() => setIsCartOpen(false)}
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#EF4444] px-4 text-sm font-bold text-white transition hover:bg-red-600"
+              className="flex min-h-[46px] w-full items-center justify-center rounded bg-[#DC2626] px-4 text-xs font-bold tracking-wide text-white transition hover:bg-[#B91C1C]"
             >
-              <span>Proceed to Checkout (COD / UPI)</span>
-              <ArrowRight className="h-4 w-4" />
+              Proceed to Checkout (COD / UPI)
             </Link>
           </div>
         ) : undefined
       }
     >
       {/* Free Shipping Bar */}
-      <div className="mb-4 rounded-xl border border-[#222834] bg-[#090B0E] p-3">
+      <div className="mb-4 rounded border border-[#E4E4E7] bg-[#F4F4F2] p-3">
         <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold">
-          <Truck className="h-4 w-4 text-[#F59E0B]" />
+          <Truck className="h-4 w-4 text-[#DC2626]" />
           {freeShippingRemaining === 0 && cart.length > 0 ? (
-            <span className="text-emerald-400">
+            <span className="text-emerald-700">
               Unlocked FREE Pan-India Express Shipping!
             </span>
           ) : (
-            <span className="text-slate-200">
+            <span className="text-[#18181B]">
               Add{" "}
-              <strong className="tabular-nums text-[#F59E0B]">
+              <strong className="tabular-nums text-[#DC2626]">
                 {formatInr(freeShippingRemaining)}
               </strong>{" "}
               more for FREE Express Shipping
             </span>
           )}
         </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#222834]">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-300">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#EF4444] to-[#F59E0B] transition-all"
+            className="h-full rounded-full bg-[#DC2626] transition-all"
             style={{ width: `${cart.length === 0 ? 0 : progressPct}%` }}
           />
         </div>
@@ -115,20 +113,20 @@ export function CartSheet() {
 
       {cart.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 text-center">
-          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#222834] bg-[#090B0E] text-slate-500">
+          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-md border border-[#E4E4E7] bg-[#F4F4F2] text-zinc-500">
             <ShoppingBag className="h-7 w-7" />
           </div>
-          <p className="font-display text-base font-bold text-white">
-            Your Garage Bag is Empty
+          <p className="font-display text-base font-bold text-[#18181B]">
+            Your Bag is Empty
           </p>
-          <p className="mt-1 max-w-xs text-xs text-slate-400">
+          <p className="mt-1 max-w-xs text-xs text-zinc-500">
             Add performance mods, LEDs, or body kits and apply{" "}
-            <span className="font-bold text-[#F59E0B]">{storeConfig.defaultCoupon}</span> for 10% off.
+            <span className="font-bold text-[#DC2626]">{storeConfig.defaultCoupon}</span> for 10% off.
           </p>
           <button
             type="button"
             onClick={() => setIsCartOpen(false)}
-            className="mt-5 min-h-[44px] rounded-xl bg-[#EF4444] px-5 text-xs font-bold text-white"
+            className="mt-5 min-h-[44px] rounded bg-[#18181B] px-5 text-xs font-bold text-white"
           >
             Browse Accessories
           </button>
@@ -136,8 +134,8 @@ export function CartSheet() {
       ) : (
         <div className="space-y-3">
           {/* Quick coupon pill */}
-          <div className="flex items-center justify-between rounded-xl border border-dashed border-[#F59E0B]/50 bg-[#F59E0B]/10 px-3 py-2 text-xs">
-            <span className="flex items-center gap-1.5 font-semibold text-[#F59E0B]">
+          <div className="flex items-center justify-between rounded border border-dashed border-amber-400 bg-amber-50 px-3 py-2 text-xs">
+            <span className="flex items-center gap-1.5 font-semibold text-amber-900">
               <Tag className="h-3.5 w-3.5" />
               {appliedCoupon
                 ? `${appliedCoupon} Applied (10% Off)`
@@ -147,7 +145,7 @@ export function CartSheet() {
               <button
                 type="button"
                 onClick={removeCoupon}
-                className="min-h-[36px] px-2 font-bold text-slate-300 underline"
+                className="min-h-[36px] px-2 font-bold text-zinc-700 underline"
               >
                 Remove
               </button>
@@ -155,7 +153,7 @@ export function CartSheet() {
               <button
                 type="button"
                 onClick={() => applyCoupon(storeConfig.defaultCoupon)}
-                className="min-h-[36px] rounded-lg bg-[#F59E0B] px-3 font-bold text-[#090B0E]"
+                className="min-h-[36px] rounded bg-[#18181B] px-3 font-bold text-white"
               >
                 Apply
               </button>
@@ -165,12 +163,12 @@ export function CartSheet() {
           {cart.map((item) => (
             <div
               key={item.key}
-              className="flex gap-3 rounded-xl border border-[#222834] bg-[#090B0E] p-2.5"
+              className="flex gap-3 rounded border border-[#E4E4E7] bg-white p-2.5"
             >
               <Link
                 href={`/products/${item.slug}`}
                 onClick={() => setIsCartOpen(false)}
-                className="h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-[#222834] bg-[#13171F]"
+                className="h-20 w-20 shrink-0 overflow-hidden rounded border border-[#E4E4E7] bg-[#111419]"
               >
                 <img
                   src={item.image}
@@ -185,11 +183,11 @@ export function CartSheet() {
                     <Link
                       href={`/products/${item.slug}`}
                       onClick={() => setIsCartOpen(false)}
-                      className="line-clamp-1 text-xs font-bold text-white hover:text-[#EF4444]"
+                      className="line-clamp-1 text-xs font-bold text-[#18181B] hover:text-[#DC2626]"
                     >
                       {item.name}
                     </Link>
-                    <p className="mt-0.5 text-[11px] text-slate-400">
+                    <p className="mt-0.5 text-[11px] text-zinc-500">
                       {item.variantLabel} • {item.category}
                     </p>
                   </div>
@@ -197,34 +195,34 @@ export function CartSheet() {
                     type="button"
                     onClick={() => removeFromCart(item.key)}
                     aria-label={`Remove ${item.name}`}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-[#13171F] hover:text-[#EF4444]"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded text-zinc-400 hover:bg-zinc-100 hover:text-[#DC2626]"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
 
                 <div className="mt-2 flex items-center justify-between">
-                  <span className="tabular-nums text-sm font-extrabold text-white">
+                  <span className="tabular-nums text-sm font-extrabold text-[#18181B]">
                     {formatInr(item.priceInr * item.qty)}
                   </span>
 
-                  <div className="flex items-center gap-1 rounded-xl border border-[#222834] bg-[#13171F] p-0.5">
+                  <div className="flex items-center gap-1 rounded border border-[#E4E4E7] bg-[#F4F4F2] p-0.5">
                     <button
                       type="button"
                       onClick={() => updateCartQty(item.key, item.qty - 1)}
                       aria-label="Decrease quantity"
-                      className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-200 hover:bg-[#090B0E]"
+                      className="flex h-9 w-9 items-center justify-center rounded text-[#18181B] hover:bg-white"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
-                    <span className="tabular-nums w-6 text-center text-xs font-bold text-white">
+                    <span className="tabular-nums w-6 text-center text-xs font-bold text-[#18181B]">
                       {item.qty}
                     </span>
                     <button
                       type="button"
                       onClick={() => updateCartQty(item.key, item.qty + 1)}
                       aria-label="Increase quantity"
-                      className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-200 hover:bg-[#090B0E]"
+                      className="flex h-9 w-9 items-center justify-center rounded text-[#18181B] hover:bg-white"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>

@@ -51,7 +51,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#090B0E",
+  themeColor: "#1C2127",
 };
 
 export default function RootLayout({
@@ -61,7 +61,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${jakarta.variable} ${inter.variable}`}>
-      <body className="bg-[#090B0E] text-slate-100 antialiased selection:bg-[#EF4444] selection:text-white">
+      <body className="bg-[#F4F4F2] text-[#18181B] antialiased selection:bg-[#DC2626] selection:text-white">
         <StoreProvider>
           <ServiceWorkerRegistrar />
           <Header />

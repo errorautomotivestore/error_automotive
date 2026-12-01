@@ -3,7 +3,6 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
   Flame,
   MessageCircle,
   ShieldCheck,
@@ -30,27 +29,25 @@ export default function HomePage() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-7 px-3 pt-0 pb-10 sm:space-y-10 sm:px-6 sm:pt-4">
-      {/* 1. Borderless Edge-to-Edge Storefront Hero */}
-      <section className="-mx-3 overflow-hidden bg-[#090B0E] sm:mx-0 sm:rounded-2xl">
+    <div className="mx-auto max-w-7xl space-y-6 px-3 pt-0 pb-10 sm:space-y-10 sm:px-6 sm:pt-4">
+      {/* 1. Theme B Hero (Clean Concrete + Flat Solid D2C CTA) */}
+      <section className="-mx-3 overflow-hidden bg-white sm:mx-0 sm:rounded-md sm:border sm:border-[#E4E4E7]">
         <div className="flex flex-col lg:grid lg:grid-cols-12">
-          {/* Full Storefront Image (Edge-to-Edge, No Box Border) */}
-          <div className="relative order-1 aspect-[4/3] w-full overflow-hidden bg-[#090B0E] lg:order-2 lg:col-span-7 lg:aspect-auto lg:min-h-[410px]">
+          {/* Full Storefront Image */}
+          <div className="relative order-1 aspect-[4/3] w-full overflow-hidden bg-[#1C2127] lg:order-2 lg:col-span-7 lg:aspect-auto lg:min-h-[400px]">
             <img
               src="/hero-storefront.jpg"
-              alt="ERROR AUTOMOTIVE performance and modification garage storefront"
+              alt="Error Automotive performance and modification garage storefront"
               className="h-full w-full object-cover object-center"
             />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#090B0E] to-transparent lg:hidden" />
-            <div className="pointer-events-none hidden lg:block lg:absolute lg:inset-y-0 lg:left-0 lg:w-28 lg:bg-gradient-to-r lg:from-[#090B0E] lg:to-transparent" />
           </div>
 
-          {/* Seamless Copy & CTAs */}
-          <div className="order-2 flex flex-col justify-center px-4 pt-2 pb-3 sm:px-6 lg:order-1 lg:col-span-5 lg:py-10 lg:pr-8 lg:pl-2">
-            <h1 className="font-display text-xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl lg:leading-[1.15]">
+          {/* Copy & Single Flat D2C CTA */}
+          <div className="order-2 flex flex-col justify-center bg-white px-4 py-4 sm:p-6 lg:order-1 lg:col-span-5 lg:p-10">
+            <h1 className="font-display text-xl font-extrabold tracking-tight text-[#18181B] sm:text-3xl lg:text-4xl lg:leading-[1.15]">
               Street &amp; Performance Mods
             </h1>
-            <p className="mt-2 hidden text-sm leading-relaxed text-slate-400 lg:block">
+            <p className="mt-2 hidden text-sm leading-relaxed text-zinc-600 lg:block">
               Body kits, smoke tail lamps, cold air intakes, exhaust tips, caliper covers, crystal gear knobs &amp; audio upgrades.
             </p>
 
@@ -61,19 +58,18 @@ export default function HomePage() {
                   setSelectedCategorySlug("all");
                   setFlashOnly(false);
                 }}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#EF4444]/35 bg-[#EF4444]/15 px-5 text-xs font-bold text-[#EF4444] backdrop-blur-sm transition hover:bg-[#EF4444]/25 lg:w-auto lg:px-7"
+                className="inline-flex min-h-[44px] w-full items-center justify-center rounded bg-[#DC2626] px-6 text-xs font-bold tracking-wide text-white transition hover:bg-[#B91C1C] lg:w-auto lg:px-8"
               >
-                <span>Shop Mods</span>
-                <ArrowRight className="h-4 w-4" />
+                Shop Mods
               </a>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. Borderless Horizontal Trust Strip */}
+      {/* 2. Horizontal Trust Carousel (Crisp Light Cards) */}
       <section aria-label="Store Highlights">
-        <div className="flex gap-5 overflow-x-auto py-1 snap-x snap-mandatory scrollbar-none md:grid md:grid-cols-4 md:gap-4">
+        <div className="flex gap-2.5 overflow-x-auto py-1 snap-x snap-mandatory scrollbar-none md:grid md:grid-cols-4 md:gap-4">
           {[
             { icon: Truck, title: "24H Dispatch" },
             { icon: ShieldCheck, title: "COD & UPI" },
@@ -81,10 +77,10 @@ export default function HomePage() {
             { icon: MessageCircle, title: "WhatsApp Help", href: whatsappSupport },
           ].map((item) => {
             const Icon = item.icon;
-            const inner = (
-              <div className="flex min-h-[38px] shrink-0 snap-start items-center gap-2 md:justify-center">
-                <Icon className="h-4 w-4 shrink-0 text-[#EF4444]" />
-                <span className="whitespace-nowrap text-xs font-semibold text-slate-200">
+            const pill = (
+              <div className="flex min-h-[42px] shrink-0 snap-start items-center gap-2 rounded bg-white px-3.5 py-2 border border-[#E4E4E7] md:justify-center">
+                <Icon className="h-4 w-4 shrink-0 text-[#DC2626]" />
+                <span className="whitespace-nowrap text-xs font-semibold text-[#18181B]">
                   {item.title}
                 </span>
               </div>
@@ -97,32 +93,32 @@ export default function HomePage() {
                   href={item.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="shrink-0 snap-start hover:opacity-80"
+                  className="shrink-0 snap-start hover:opacity-85"
                 >
-                  {inner}
+                  {pill}
                 </a>
               );
             }
             return (
               <div key={item.title} className="shrink-0 snap-start">
-                {inner}
+                {pill}
               </div>
             );
           })}
         </div>
       </section>
 
-      {/* 3. Borderless Visual Category Rail */}
+      {/* 3. Visual Category Rail */}
       <section id="categories" className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-base font-bold text-white sm:text-xl">
+          <h2 className="font-display text-base font-bold text-[#18181B] sm:text-xl">
             Categories
           </h2>
           <Link
             href="/products"
-            className="inline-flex min-h-[40px] items-center px-1 text-xs font-semibold text-[#EF4444] hover:underline"
+            className="inline-flex min-h-[40px] items-center px-1 text-xs font-semibold text-[#DC2626] hover:underline"
           >
-            View All →
+            View All
           </Link>
         </div>
 
@@ -131,20 +127,20 @@ export default function HomePage() {
             <Link
               key={cat.id}
               href={`/products?category=${cat.slug}`}
-              className="group w-[132px] shrink-0 snap-start text-left sm:w-[168px]"
+              className="group w-[132px] shrink-0 snap-start overflow-hidden rounded-md bg-white border border-[#E4E4E7] text-left transition hover:border-zinc-400 sm:w-[168px]"
             >
-              <div className="aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#0E1116]">
+              <div className="aspect-[4/3] w-full overflow-hidden bg-[#111419]">
                 <img
                   src={cat.image}
                   alt={cat.name}
                   className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                 />
               </div>
-              <div className="pt-2">
-                <p className="truncate font-display text-xs font-bold text-white transition group-hover:text-[#EF4444]">
+              <div className="p-2.5">
+                <p className="truncate font-display text-xs font-bold text-[#18181B] transition group-hover:text-[#DC2626]">
                   {cat.shortName}
                 </p>
-                <p className="mt-0.5 hidden truncate text-[10px] text-slate-400 sm:block">
+                <p className="mt-0.5 hidden truncate text-[10px] text-zinc-500 sm:block">
                   {cat.description}
                 </p>
               </div>
@@ -153,13 +149,13 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. Borderless Flash Deals Carousel */}
+      {/* 4. Flash Deals Carousel */}
       {flashDeals.length > 0 && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Flame className="h-4 w-4 text-[#EF4444] sm:h-5 sm:w-5" />
-              <h2 className="font-display text-base font-bold text-white sm:text-xl">
+              <Flame className="h-4 w-4 text-[#DC2626] sm:h-5 sm:w-5" />
+              <h2 className="font-display text-base font-bold text-[#18181B] sm:text-xl">
                 Flash Deals
               </h2>
             </div>
@@ -179,7 +175,7 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* 5. Sticky Category Filter Strip + Borderless Product Grid */}
+      {/* 5. Sticky Category Filter Strip + Product Grid */}
       <CatalogBrowser showCategoryStrip />
     </div>
   );

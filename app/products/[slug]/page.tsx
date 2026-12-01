@@ -10,11 +10,9 @@ import {
   MessageCircle,
   PackageCheck,
   ShieldAlert,
-  ShoppingBag,
   Star,
   Truck,
   Video,
-  Zap,
 } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import { FlashCountdown } from "@/components/store/FlashCountdown";
@@ -77,15 +75,15 @@ export default function ProductDetailPage({
   if (!product) {
     return (
       <div className="mx-auto flex max-w-3xl flex-col items-center justify-center px-4 py-20 text-center">
-        <p className="font-display text-2xl font-extrabold text-white">
+        <p className="font-display text-2xl font-extrabold text-[#18181B]">
           Product Not Found
         </p>
-        <p className="mt-2 text-sm text-slate-400">
+        <p className="mt-2 text-sm text-zinc-500">
           This item may have sold out or its SKU was updated.
         </p>
         <Link
           href="/products"
-          className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#EF4444] px-5 text-sm font-bold text-white"
+          className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded bg-[#DC2626] px-5 text-sm font-bold text-white"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Catalog
@@ -147,25 +145,25 @@ export default function ProductDetailPage({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <nav
           aria-label="Breadcrumb"
-          className="flex min-w-0 items-center gap-1.5 text-xs text-slate-400"
+          className="flex min-w-0 items-center gap-1.5 text-xs text-zinc-500"
         >
-          <Link href="/" className="shrink-0 hover:text-white">
+          <Link href="/" className="shrink-0 hover:text-[#18181B]">
             Home
           </Link>
           <ChevronRight className="h-3.5 w-3.5 shrink-0" />
           <Link
             href={`/products?category=${product.categorySlug}`}
-            className="shrink-0 hover:text-white"
+            className="shrink-0 hover:text-[#18181B]"
           >
             {product.category}
           </Link>
           <ChevronRight className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate font-semibold text-white">
+          <span className="truncate font-semibold text-[#18181B]">
             {product.name}
           </span>
         </nav>
 
-        <span className="tabular-nums text-xs font-semibold text-slate-500">
+        <span className="tabular-nums text-xs font-semibold text-zinc-500">
           SKU: {product.sku}
         </span>
       </div>
@@ -173,7 +171,7 @@ export default function ProductDetailPage({
       <div className="grid gap-6 lg:grid-cols-12 lg:gap-10">
         {/* Left: Swipeable Multi-Image Gallery */}
         <div className="space-y-3 lg:col-span-6">
-          <div className="relative overflow-hidden rounded-2xl border border-[#222834] bg-[#13171F]">
+          <div className="relative overflow-hidden rounded-md border border-[#E4E4E7] bg-[#111419]">
             <div
               ref={galleryRef}
               onScroll={handleGalleryScroll}
@@ -182,7 +180,7 @@ export default function ProductDetailPage({
               {product.images.map((img, idx) => (
                 <div
                   key={`${img}-${idx}`}
-                  className="aspect-[4/3] w-full shrink-0 snap-center bg-[#0E1116]"
+                  className="aspect-[4/3] w-full shrink-0 snap-center bg-[#111419]"
                 >
                   <img
                     src={img}
@@ -194,14 +192,8 @@ export default function ProductDetailPage({
             </div>
 
             {discountPct > 0 && (
-              <span className="tabular-nums absolute top-3 left-3 rounded-lg bg-[#EF4444] px-2.5 py-1 text-xs font-bold text-white shadow">
+              <span className="tabular-nums absolute top-3 left-3 rounded-sm bg-[#DC2626] px-2.5 py-1 text-xs font-bold text-white">
                 -{discountPct}%
-              </span>
-            )}
-
-            {product.isFlashDeal && (
-              <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-lg bg-[#F59E0B] px-2.5 py-1 text-xs font-bold text-[#090B0E]">
-                <Zap className="h-3.5 w-3.5 fill-current" /> FLASH
               </span>
             )}
 
@@ -215,8 +207,8 @@ export default function ProductDetailPage({
                     onClick={() => scrollToSlide(idx)}
                     className={`h-2 rounded-full transition-all ${
                       activeSlide === idx
-                        ? "w-6 bg-[#EF4444]"
-                        : "w-2 bg-slate-500/70"
+                        ? "w-6 bg-[#DC2626]"
+                        : "w-2 bg-white/50"
                     }`}
                   />
                 ))}
@@ -231,10 +223,10 @@ export default function ProductDetailPage({
                   key={`${img.slice(0, 24)}-thumb-${idx}`}
                   type="button"
                   onClick={() => scrollToSlide(idx)}
-                  className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border transition ${
+                  className={`h-16 w-20 shrink-0 overflow-hidden rounded border bg-[#111419] transition ${
                     activeSlide === idx
-                      ? "border-[#EF4444] ring-1 ring-[#EF4444]"
-                      : "border-[#222834] opacity-70 hover:opacity-100"
+                      ? "border-[#DC2626] ring-1 ring-[#DC2626]"
+                      : "border-[#E4E4E7] opacity-75 hover:opacity-100"
                   }`}
                 >
                   <img
@@ -254,49 +246,49 @@ export default function ProductDetailPage({
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href={`/products?category=${product.categorySlug}`}
-                className="rounded-md border border-[#222834] bg-[#13171F] px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-[#F59E0B] hover:text-[#F59E0B]"
+                className="rounded border border-[#E4E4E7] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#18181B] hover:border-[#DC2626] hover:text-[#DC2626]"
               >
                 {product.category}
               </Link>
-              <span className="tabular-nums inline-flex items-center gap-1 rounded-md border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-2.5 py-1 text-[11px] font-bold text-[#F59E0B]">
-                <Star className="h-3.5 w-3.5 fill-current" />
-                {product.rating.toFixed(1)} ({product.reviewCount} reviews)
+              <span className="tabular-nums inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
+                <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                {product.rating.toFixed(1)} ({product.reviewCount})
               </span>
               {product.isFlashDeal && (
                 <FlashCountdown endsAt={product.flashDealEndsAt} />
               )}
             </div>
 
-            <h1 className="font-display text-2xl font-extrabold leading-tight text-white sm:text-3xl">
+            <h1 className="font-display text-2xl font-extrabold leading-tight text-[#18181B] sm:text-3xl">
               {product.name}
             </h1>
 
-            <p className="text-sm leading-relaxed text-slate-300">
+            <p className="text-sm leading-relaxed text-zinc-600">
               {product.description}
             </p>
           </div>
 
           {/* Price Block */}
-          <div className="flex flex-wrap items-baseline gap-3 rounded-xl border border-[#222834] bg-[#13171F] p-4">
-            <span className="tabular-nums font-display text-3xl font-extrabold text-white">
+          <div className="flex flex-wrap items-baseline gap-3 rounded-md border border-[#E4E4E7] bg-white p-4">
+            <span className="tabular-nums font-display text-3xl font-extrabold text-[#18181B]">
               {formatInr(finalPrice)}
             </span>
             {finalMrp > finalPrice && (
-              <span className="tabular-nums text-base text-slate-500 line-through">
+              <span className="tabular-nums text-base text-zinc-400 line-through">
                 {formatInr(finalMrp)}
               </span>
             )}
-            <span className="ml-auto rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-400">
+            <span className="ml-auto rounded bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 border border-emerald-200">
               In Stock • 24H Dispatch
             </span>
           </div>
 
-          {/* Variant Pills */}
+          {/* Variant Pills (Option 4 Flat D2C) */}
           {product.variants.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-bold tracking-wider text-slate-400 uppercase">
-                Select {activeVariant?.group || "Option"}:{" "}
-                <span className="text-white">{activeVariant?.label}</span>
+              <p className="text-xs font-bold tracking-wider text-zinc-500 uppercase">
+                {activeVariant?.group || "Option"}:{" "}
+                <span className="text-[#18181B]">{activeVariant?.label}</span>
               </p>
               <div className="flex flex-wrap gap-2">
                 {product.variants.map((variant) => {
@@ -306,10 +298,10 @@ export default function ProductDetailPage({
                       key={variant.id}
                       type="button"
                       onClick={() => setSelectedVariantId(variant.id)}
-                      className={`min-h-[44px] rounded-lg border px-3.5 text-xs font-bold transition ${
+                      className={`min-h-[42px] rounded border px-3.5 text-xs font-semibold transition ${
                         selected
-                          ? "border-[#EF4444] bg-[#EF4444]/20 text-white"
-                          : "border-[#222834] bg-[#13171F] text-slate-300 hover:border-slate-500"
+                          ? "border-[#18181B] bg-[#18181B] text-white"
+                          : "border-[#D4D4D8] bg-white text-[#18181B] hover:border-[#18181B]"
                       }`}
                     >
                       {variant.label}
@@ -325,30 +317,29 @@ export default function ProductDetailPage({
             </div>
           )}
 
-          {/* Desktop Action Buttons */}
-          <div className="hidden gap-3 md:flex">
+          {/* Desktop Action Buttons (Option 4 Flat Solid D2C) */}
+          <div className="hidden gap-2.5 md:flex">
             <button
               type="button"
               onClick={() => addToCart(product, activeVariant?.label, finalPrice)}
-              className="flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#222834] bg-[#13171F] px-5 text-sm font-bold text-white transition hover:border-[#EF4444]"
+              className="flex min-h-[48px] flex-1 items-center justify-center rounded border border-[#18181B] bg-white px-5 text-xs font-bold text-[#18181B] transition hover:bg-[#18181B] hover:text-white"
             >
-              <ShoppingBag className="h-4 w-4 text-[#EF4444]" />
-              <span>Add to Bag</span>
+              Add to cart
             </button>
 
             <button
               type="button"
               onClick={handleBuyNow}
-              className="flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-lg bg-[#EF4444] px-5 text-sm font-bold text-white transition hover:bg-red-600"
+              className="flex min-h-[48px] flex-1 items-center justify-center rounded bg-[#DC2626] px-5 text-xs font-bold text-white transition hover:bg-[#B91C1C]"
             >
-              <span>Buy Now (COD / UPI)</span>
+              Buy now (COD / UPI)
             </button>
 
             <a
               href={waInquiryUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex min-h-[50px] items-center justify-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-4 text-sm font-bold text-emerald-400 transition hover:bg-emerald-500/25"
+              className="flex min-h-[48px] items-center justify-center gap-2 rounded border border-emerald-300 bg-emerald-50 px-4 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100"
             >
               <MessageCircle className="h-4 w-4" />
               <span>Ask on WhatsApp</span>
@@ -356,9 +347,9 @@ export default function ProductDetailPage({
           </div>
 
           {/* 6-Digit Pincode Delivery ETA Checker */}
-          <div className="rounded-xl border border-[#222834] bg-[#13171F] p-4">
-            <p className="mb-2 flex items-center gap-2 text-xs font-bold text-white">
-              <MapPin className="h-4 w-4 text-[#F59E0B]" />
+          <div className="rounded-md border border-[#E4E4E7] bg-white p-4">
+            <p className="mb-2 flex items-center gap-2 text-xs font-bold text-[#18181B]">
+              <MapPin className="h-4 w-4 text-[#DC2626]" />
               Check Delivery ETA &amp; Cash on Delivery
             </p>
             <form onSubmit={handlePincodeSubmit} className="flex gap-2">
@@ -370,42 +361,42 @@ export default function ProductDetailPage({
                 value={pincode}
                 onChange={(e) => setPincode(e.target.value.replace(/\D/g, ""))}
                 placeholder="Enter 6-digit PIN (e.g. 400053)"
-                className="min-h-[44px] flex-1 rounded-lg border border-[#222834] bg-[#090B0E] px-3 text-base text-white placeholder:text-slate-500 focus:border-[#EF4444] focus:outline-none"
+                className="min-h-[44px] flex-1 rounded border border-[#D4D4D8] bg-[#F9FAFB] px-3 text-base text-[#18181B] placeholder:text-zinc-400 focus:border-[#18181B] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={pincode.length !== 6}
-                className="min-h-[44px] rounded-lg bg-[#EF4444] px-4 text-xs font-bold text-white disabled:opacity-40"
+                className="min-h-[44px] rounded bg-[#18181B] px-5 text-xs font-bold text-white disabled:opacity-40"
               >
                 Check
               </button>
             </form>
 
             {pincodeResult && (
-              <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-xs text-emerald-300">
-                <Truck className="mt-0.5 h-4 w-4 shrink-0" />
+              <div className="mt-2.5 flex items-start gap-2 rounded border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-900">
+                <Truck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
                 <div>
                   <p className="font-bold">
                     PIN {checkedPincode} • {pincodeResult.zone}
                   </p>
-                  <p className="text-emerald-200/90">{pincodeResult.etaText}</p>
+                  <p className="text-emerald-800">{pincodeResult.etaText}</p>
                 </div>
               </div>
             )}
           </div>
 
           {/* Mandatory Continuous Unboxing Video Callout */}
-          <div className="rounded-xl border border-[#F59E0B]/50 bg-[#F59E0B]/10 p-4">
+          <div className="rounded-md border border-amber-300 bg-amber-50 p-4">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F59E0B]/20 text-[#F59E0B]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-amber-100 text-amber-800">
                 <Video className="h-5 w-5" />
               </div>
               <div className="space-y-1 text-xs">
-                <p className="flex items-center gap-1.5 font-display text-sm font-extrabold text-[#F59E0B]">
-                  <ShieldAlert className="h-4 w-4" />
+                <p className="flex items-center gap-1.5 font-display text-sm font-extrabold text-amber-950">
+                  <ShieldAlert className="h-4 w-4 text-amber-700" />
                   Mandatory Continuous Unboxing Video Policy
                 </p>
-                <p className="leading-relaxed text-slate-200">
+                <p className="leading-relaxed text-amber-900">
                   To protect against courier transit damage or missing items, please record a{" "}
                   <strong>360° continuous, uncut unboxing video</strong> starting from the sealed shipping label until inspection is complete. Claims must be raised on WhatsApp within 48 hours of delivery.
                 </p>
@@ -414,19 +405,19 @@ export default function ProductDetailPage({
           </div>
 
           {/* Technical Specs */}
-          <div className="rounded-xl border border-[#222834] bg-[#13171F] p-4">
-            <p className="mb-2 flex items-center gap-2 font-display text-sm font-bold text-white">
-              <PackageCheck className="h-4 w-4 text-[#EF4444]" />
+          <div className="rounded-md border border-[#E4E4E7] bg-white p-4">
+            <p className="mb-2 flex items-center gap-2 font-display text-sm font-bold text-[#18181B]">
+              <PackageCheck className="h-4 w-4 text-[#DC2626]" />
               Specifications
             </p>
-            <dl className="divide-y divide-[#222834] text-xs">
+            <dl className="divide-y divide-[#E4E4E7] text-xs">
               {product.specs.map((spec) => (
                 <div
                   key={spec.label}
                   className="flex justify-between gap-4 py-2"
                 >
-                  <dt className="text-slate-400">{spec.label}</dt>
-                  <dd className="text-right font-semibold text-white">
+                  <dt className="text-zinc-500">{spec.label}</dt>
+                  <dd className="text-right font-semibold text-[#18181B]">
                     {spec.value}
                   </dd>
                 </div>
@@ -437,13 +428,13 @@ export default function ProductDetailPage({
       </div>
 
       {/* Sticky Mobile Bottom Action Bar */}
-      <div className="fixed right-0 bottom-[calc(55px+env(safe-area-inset-bottom))] left-0 z-30 border-t border-[#222834] bg-[#090B0E]/95 px-3 py-2 backdrop-blur-md md:hidden">
+      <div className="fixed right-0 bottom-[calc(55px+env(safe-area-inset-bottom))] left-0 z-30 border-t border-[#E4E4E7] bg-white/95 px-3 py-2 backdrop-blur-md md:hidden">
         <div className="flex items-center gap-2">
           <a
             href={waInquiryUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-3 text-xs font-bold text-emerald-400"
+            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-800"
           >
             <MessageCircle className="h-4 w-4 shrink-0" />
             <span>Ask on WhatsApp</span>
@@ -452,9 +443,9 @@ export default function ProductDetailPage({
           <button
             type="button"
             onClick={handleBuyNow}
-            className="flex min-h-[46px] flex-[1.2] items-center justify-center gap-1.5 rounded-lg bg-[#EF4444] px-3 text-xs font-bold text-white shadow-lg"
+            className="flex min-h-[44px] flex-[1.2] items-center justify-center rounded bg-[#DC2626] px-3 text-xs font-bold text-white"
           >
-            <span>Buy Now (COD / UPI)</span>
+            Buy now (COD / UPI)
           </button>
         </div>
       </div>

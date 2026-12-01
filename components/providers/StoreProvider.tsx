@@ -366,9 +366,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#222834] bg-[#13171F]/95 px-4 py-2 text-xs font-semibold text-white shadow-2xl backdrop-blur-md"
+          className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded border border-[#2A3039] bg-[#1C2127] px-4 py-2 text-xs font-semibold text-white shadow-xl"
         >
-          <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[#EF4444]" />
+          <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[#DC2626]" />
           {toastMessage}
         </div>
       )}
