@@ -101,3 +101,16 @@ export interface Order {
 }
 
 export type SortOption = "featured" | "price-asc" | "price-desc" | "discount";
+
+export interface StoryHighlight {
+  id: string;
+  title: string;
+  badge: string;
+  offerText: string;
+  image: string;
+  ctaLabel: string;
+  ctaHref: string;
+  active: boolean;
+  sortOrder: number;
+  createdAt?: string;
+}

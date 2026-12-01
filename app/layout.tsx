@@ -4,6 +4,7 @@ import { CartSheet } from "@/components/cart/CartSheet";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { MobileBottomBar } from "@/components/layout/MobileBottomBar";
+import { MobileMenuDrawer } from "@/components/layout/MobileMenuDrawer";
 import { StoreProvider } from "@/components/providers/StoreProvider";
 import { ServiceWorkerRegistrar } from "@/components/pwa/ServiceWorkerRegistrar";
 import { FilterSheet } from "@/components/store/FilterSheet";
@@ -51,7 +52,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#FFFFFF",
+  themeColor: "#0B0D11",
 };
 
 export default function RootLayout({
@@ -68,6 +69,7 @@ export default function RootLayout({
           <main className="min-h-[70dvh] pb-20 md:pb-0">{children}</main>
           <Footer />
           <MobileBottomBar />
+          <MobileMenuDrawer />
           <CartSheet />
           <FilterSheet />
         </StoreProvider>

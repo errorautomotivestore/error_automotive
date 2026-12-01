@@ -13,19 +13,22 @@ import {
   createOrder,
   deleteCategoryById,
   deleteProductById,
+  deleteStoryById,
   fetchCategories,
   fetchOrders,
   fetchProducts,
+  fetchStories,
   fetchUserProfile,
   isAdminEmail,
   saveCategory,
   saveProduct,
+  saveStory,
   syncSeedCatalogToDb,
   updateOrderPaymentStatus,
   updateOrderStatus,
 } from "@/lib/data-service";
 import { SEED_PRODUCTS } from "@/lib/seed-products";
-import { DEFAULT_CATEGORIES, storeConfig } from "@/lib/store-config";
+import { DEFAULT_CATEGORIES, DEFAULT_STORIES, storeConfig } from "@/lib/store-config";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
   CartItem,
@@ -35,6 +38,7 @@ import {
   PaymentStatus,
   Product,
   SortOption,
+  StoryHighlight,
   UserProfile,
 } from "@/lib/types";
 
@@ -48,6 +52,7 @@ interface StoreContextValue {
   authLoading: boolean;
   categories: CategoryItem[];
   products: Product[];
+  stories: StoryHighlight[];
   orders: Order[];
   cart: CartItem[];
   searchQuery: string;
@@ -57,6 +62,7 @@ interface StoreContextValue {
   appliedCoupon: string;
   isCartOpen: boolean;
   isFilterOpen: boolean;
+  isMenuOpen: boolean;
   toastMessage: string | null;
   subtotalInr: number;
   discountInr: number;
@@ -70,6 +76,7 @@ interface StoreContextValue {
   setFlashOnly: (val: boolean) => void;
   setIsCartOpen: (open: boolean) => void;
   setIsFilterOpen: (open: boolean) => void;
+  setIsMenuOpen: (open: boolean) => void;
   addToCart: (
     product: Product,
     variantLabel?: string,
@@ -86,6 +93,8 @@ interface StoreContextValue {
   removeProduct: (productId: string) => Promise<void>;
   upsertCategory: (category: CategoryItem) => Promise<void>;
   removeCategory: (categoryId: string) => Promise<void>;
+  upsertStory: (story: StoryHighlight) => Promise<void>;
+  removeStory: (storyId: string) => Promise<void>;
   changeOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
   changeOrderPaymentStatus: (
     orderId: string,
@@ -106,6 +115,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [authLoading, setAuthLoading] = useState(true);
   const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
   const [products, setProducts] = useState<Product[]>(SEED_PRODUCTS);
+  const [stories, setStories] = useState<StoryHighlight[]>(DEFAULT_STORIES);
   const [orders, setOrders] = useState<Order[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -115,6 +125,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [appliedCoupon, setAppliedCoupon] = useState("");
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
@@ -134,12 +145,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [toastMessage]);
 
   const loadSessionAndCatalog = useCallback(async (activeUser: User | null) => {
-    const [loadedCategories, loadedProducts] = await Promise.all([
+    const [loadedCategories, loadedProducts, loadedStories] = await Promise.all([
       fetchCategories(),
       fetchProducts(),
+      fetchStories(),
     ]);
     setCategories(loadedCategories);
     setProducts(loadedProducts);
+    setStories(loadedStories);
 
     if (activeUser) {
       const prof = await fetchUserProfile(activeUser.id);
@@ -448,6 +461,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
+  const upsertStory = useCallback(
+    async (story: StoryHighlight) => {
+      try {
+        const updated = await saveStory(story);
+        setStories(updated);
+        showToast(`Saved highlight: ${story.title}`);
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Failed to save story highlight.";
+        showToast(msg);
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
+  const removeStory = useCallback(
+    async (storyId: string) => {
+      try {
+        const updated = await deleteStoryById(storyId);
+        setStories(updated);
+        showToast("Highlight removed");
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Failed to delete highlight.";
+        showToast(msg);
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
   const changeOrderStatus = useCallback(
     async (orderId: string, status: OrderStatus) => {
       try {
@@ -511,6 +556,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         authLoading,
         categories,
         products,
+        stories,
         orders,
         cart,
         searchQuery,
@@ -520,6 +566,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         appliedCoupon,
         isCartOpen,
         isFilterOpen,
+        isMenuOpen,
         toastMessage,
         subtotalInr,
         discountInr,
@@ -533,6 +580,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setFlashOnly,
         setIsCartOpen,
         setIsFilterOpen,
+        setIsMenuOpen,
         addToCart,
         updateCartQty,
         removeFromCart,
@@ -544,6 +592,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         removeProduct,
         upsertCategory,
         removeCategory,
+        upsertStory,
+        removeStory,
         changeOrderStatus,
         changeOrderPaymentStatus,
         syncDefaultCatalog,

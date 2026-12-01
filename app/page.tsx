@@ -1,16 +1,15 @@
 "use client";
 
 import React, { useMemo } from "react";
-import Link from "next/link";
 import { Flame } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import { CatalogBrowser } from "@/components/store/CatalogBrowser";
 import { FlashCountdown } from "@/components/store/FlashCountdown";
 import { ProductCard } from "@/components/store/ProductCard";
+import { StoryHighlightsStrip } from "@/components/store/StoryHighlightsStrip";
 
 export default function HomePage() {
-  const { categories, products, setFlashOnly, setSelectedCategorySlug } =
-    useStore();
+  const { products, setFlashOnly, setSelectedCategorySlug } = useStore();
 
   const flashDeals = useMemo(
     () => products.filter((p) => p.isFlashDeal),
@@ -18,39 +17,11 @@ export default function HomePage() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 px-3 pt-2.5 pb-10 sm:space-y-8 sm:px-6 sm:pt-4">
-      {/* 1. Modern D2C Category Story-Strip */}
-      <section aria-label="Shop by Category">
-        <div className="flex gap-3.5 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-none sm:gap-5">
-          {categories.map((cat, idx) => (
-            <Link
-              key={cat.id}
-              href={`/products?category=${cat.slug}`}
-              className="group flex w-[66px] shrink-0 snap-start flex-col items-center gap-1.5 sm:w-[78px]"
-            >
-              <div
-                className={`h-14 w-14 rounded-full p-[2px] transition sm:h-16 sm:w-16 ${idx === 0
-                  ? "border-2 border-[#0F294A]"
-                  : "border border-[#D9DCE2] group-hover:border-[#0F294A]"
-                  }`}
-              >
-                <div className="h-full w-full overflow-hidden rounded-full bg-[#151A22]">
-                  <img
-                    src={cat.image}
-                    alt={cat.name}
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                  />
-                </div>
-              </div>
-              <span className="w-full truncate text-center text-[11px] font-semibold text-[#111318] transition group-hover:text-[#0F294A] sm:text-xs">
-                {cat.shortName}
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
+    <div className="mx-auto max-w-7xl space-y-5 px-3 pt-3 pb-10 sm:space-y-8 sm:px-6 sm:pt-4">
+      {/* 1. Admin-Controlled Offer & Drop Story Highlights */}
+      <StoryHighlightsStrip />
 
-      {/* 2. Compact Full-Bleed Overlay Hero (Products stay visible above the fold!) */}
+      {/* 2. Compact Full-Bleed Overlay Hero */}
       <section aria-label="Featured Storefront Hero">
         <div className="relative h-[215px] overflow-hidden rounded-2xl bg-[#0E1624] sm:h-[300px] lg:h-[370px]">
           <img
@@ -87,7 +58,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 3. Flash Deals & Trending Carousel (Immediate Above-the-Fold Grid) */}
+      {/* 3. Trending Drops Carousel */}
       {flashDeals.length > 0 && (
         <section className="space-y-3 pt-1">
           <div className="flex flex-wrap items-center justify-between gap-2">

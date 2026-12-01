@@ -1,5 +1,5 @@
 import { SEED_PRODUCTS } from "./seed-products";
-import { DEFAULT_CATEGORIES, storeConfig } from "./store-config";
+import { DEFAULT_CATEGORIES, DEFAULT_STORIES, storeConfig } from "./store-config";
 import { getSupabaseClient } from "./supabase-client";
 import {
   CategoryItem,
@@ -7,12 +7,14 @@ import {
   OrderStatus,
   PaymentStatus,
   Product,
+  StoryHighlight,
   UserProfile,
 } from "./types";
 
 const PRODUCTS_STORAGE_KEY = "error_auto_products_v4";
 const CATEGORIES_STORAGE_KEY = "error_auto_categories_v1";
 const ORDERS_STORAGE_KEY = "error_auto_orders_v3";
+const STORIES_STORAGE_KEY = "error_auto_stories_v1";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -682,4 +684,159 @@ export function isAdminEmail(email?: string | null): boolean {
   return Boolean(
     email && email.trim().toLowerCase() === storeConfig.adminEmail.toLowerCase()
   );
+}
+
+interface DbStoryRow {
+  id: string;
+  title: string;
+  badge: string;
+  offer_text: string;
+  image: string;
+  cta_label: string;
+  cta_href: string;
+  active: boolean;
+  sort_order: number;
+  created_at: string;
+}
+
+function mapRowToStory(row: DbStoryRow): StoryHighlight {
+  return {
+    id: row.id,
+    title: row.title,
+    badge: row.badge || "OFFER",
+    offerText: row.offer_text || "",
+    image: row.image || "/products/splitter.jpg",
+    ctaLabel: row.cta_label || "Shop Now",
+    ctaHref: row.cta_href || "/products",
+    active: row.active ?? true,
+    sortOrder: row.sort_order ?? 0,
+    createdAt: row.created_at,
+  };
+}
+
+function readLocalStories(): StoryHighlight[] {
+  if (typeof window === "undefined") return DEFAULT_STORIES;
+  try {
+    const raw = window.localStorage.getItem(STORIES_STORAGE_KEY);
+    if (!raw) {
+      window.localStorage.setItem(STORIES_STORAGE_KEY, JSON.stringify(DEFAULT_STORIES));
+      return DEFAULT_STORIES;
+    }
+    const parsed = JSON.parse(raw) as StoryHighlight[];
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_STORIES;
+  } catch {
+    return DEFAULT_STORIES;
+  }
+}
+
+function writeLocalStories(stories: StoryHighlight[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORIES_STORAGE_KEY, JSON.stringify(stories));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function fetchStories(): Promise<StoryHighlight[]> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("stories")
+      .select("*")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false });
+
+    if (!error && data && data.length > 0) {
+      const mapped = (data as DbStoryRow[]).map(mapRowToStory);
+      writeLocalStories(mapped);
+      return mapped;
+    }
+  }
+  return readLocalStories();
+}
+
+export async function saveStory(story: StoryHighlight): Promise<StoryHighlight[]> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const payload = {
+      ...(isUuid(story.id) ? { id: story.id } : {}),
+      title: story.title,
+      badge: story.badge,
+      offer_text: story.offerText,
+      image: story.image,
+      cta_label: story.ctaLabel,
+      cta_href: story.ctaHref,
+      active: story.active,
+      sort_order: story.sortOrder,
+    };
+
+    const { data, error } = await supabase
+      .from("stories")
+      .upsert(payload)
+      .select("*")
+      .single();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    const saved = mapRowToStory(data as DbStoryRow);
+    const current = readLocalStories();
+    const idx = current.findIndex((s) => s.id === story.id || s.id === saved.id);
+    const updated =
+      idx >= 0
+        ? current.map((s, i) => (i === idx ? saved : s))
+        : [saved, ...current];
+    writeLocalStories(updated);
+    return updated;
+  }
+
+  const current = readLocalStories();
+  const idx = current.findIndex((s) => s.id === story.id);
+  const updated =
+    idx >= 0
+      ? current.map((s, i) => (i === idx ? story : s))
+      : [story, ...current];
+  writeLocalStories(updated);
+  return updated;
+}
+
+export async function deleteStoryById(storyId: string): Promise<StoryHighlight[]> {
+  const supabase = getSupabaseClient();
+  if (supabase && isUuid(storyId)) {
+    const { error } = await supabase.from("stories").delete().eq("id", storyId);
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  const current = readLocalStories();
+  const updated = current.filter((s) => s.id !== storyId);
+  writeLocalStories(updated);
+  return updated;
+}
+
+export async function syncDefaultStoriesToDb(): Promise<number> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured.");
+  }
+
+  const payload = DEFAULT_STORIES.map((s) => ({
+    title: s.title,
+    badge: s.badge,
+    offer_text: s.offerText,
+    image: s.image,
+    cta_label: s.ctaLabel,
+    cta_href: s.ctaHref,
+    active: s.active,
+    sort_order: s.sortOrder,
+  }));
+
+  const { error } = await supabase.from("stories").insert(payload);
+  if (error) {
+    throw new Error(`Story sync failed: ${error.message}`);
+  }
+  return payload.length;
 }

@@ -1,4 +1,67 @@
-import { CategoryItem } from "./types";
+import { CategoryItem, StoryHighlight } from "./types";
+
+export const DEFAULT_STORIES: StoryHighlight[] = [
+  {
+    id: "story-splitter",
+    title: "42% Off Lip",
+    badge: "FLASH OFFER",
+    offerText:
+      "Flat 42% OFF Double-Chin Front Splitter Lip + Free Pan-India Express Shipping.",
+    image: "/products/splitter.jpg",
+    ctaLabel: "Shop Splitter",
+    ctaHref: "/products/double-chin-gloss-front-splitter-lip",
+    active: true,
+    sortOrder: 1,
+  },
+  {
+    id: "story-leds",
+    title: "RGB Glow",
+    badge: "NIGHT SPEC",
+    offerText:
+      "App-Controlled RGB Underglow & Sequential Smoke Taillamps — Extra 10% OFF with code ERROR10.",
+    image: "/products/taillight.jpg",
+    ctaLabel: "Shop Lighting",
+    ctaHref: "/products?category=led-ambient-lighting",
+    active: true,
+    sortOrder: 2,
+  },
+  {
+    id: "story-intake",
+    title: "Intake Drop",
+    badge: "PERFORMANCE",
+    offerText:
+      "High-Flow Cold Air Intake Cones & Carbon Exhaust Tips back in stock for 24H dispatch.",
+    image: "/products/intake.jpg",
+    ctaLabel: "Shop Intakes",
+    ctaHref: "/products?category=performance-air-filters",
+    active: true,
+    sortOrder: 3,
+  },
+  {
+    id: "story-caliper",
+    title: "Caliper Kit",
+    badge: "BESTSELLER",
+    offerText:
+      "CNC Alloy Brake Caliper Covers + Spike Lug Kits — Upgrade all 4 wheels from ₹1,899.",
+    image: "/products/caliper.jpg",
+    ctaLabel: "Shop Wheels",
+    ctaHref: "/products?category=caliper-covers-wheel-caps",
+    active: true,
+    sortOrder: 4,
+  },
+  {
+    id: "story-cockpit",
+    title: "Cockpit Mods",
+    badge: "INTERIOR DROP",
+    offerText:
+      "Crystal Touch Gear Knobs, Forged Carbon Shifters & Alcantara Deep-Dish Steering Wheels.",
+    image: "/products/knob.jpg",
+    ctaLabel: "Shop Interior",
+    ctaHref: "/products?category=gear-knobs-interior",
+    active: true,
+    sortOrder: 5,
+  },
+];
 
 export const DEFAULT_CATEGORIES: CategoryItem[] = [
   {
