@@ -783,9 +783,9 @@ export default function AdminDashboardPage() {
         </button>
       </div>
 
-      {/* Clean Pill Tabs + Quick Add Action */}
+      {/* Clean Wrapped Tabs + Quick Add Action */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-1.5">
           {(
             [
               { id: "products", label: "Products", icon: Package, count: products.length },
@@ -801,14 +801,14 @@ export default function AdminDashboardPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-bold transition ${
+                className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold transition sm:rounded-full sm:px-4 ${
                   active
                     ? "bg-[#0F294A] text-white shadow-xs"
                     : "border border-[#ECEDEF] bg-white text-zinc-700 hover:bg-[#F4F5F7]"
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
-                <span>
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">
                   {tab.label} ({tab.count})
                 </span>
               </button>
@@ -894,89 +894,88 @@ export default function AdminDashboardPage() {
               </button>
             </div>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {filteredProducts.map((product) => (
                 <div
                   key={product.id}
-                  className="flex gap-3 rounded-2xl border border-[#ECEDEF] bg-white p-3.5"
+                  className="flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-[#ECEDEF] bg-white p-3.5"
                 >
-                  <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-[#F4F5F7]">
-                    <img
-                      src={product.images[0] || "/logo.png"}
-                      alt={product.name}
-                      className="h-full w-full object-cover"
-                    />
-                    {product.images.length > 1 && (
-                      <span className="tabular-nums absolute right-1 bottom-1 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                        +{product.images.length - 1}
-                      </span>
-                    )}
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#F4F5F7] sm:h-20 sm:w-20">
+                      <img
+                        src={product.images[0] || "/logo.png"}
+                        alt={product.name}
+                        className="h-full w-full object-cover"
+                      />
+                      {product.images.length > 1 && (
+                        <span className="tabular-nums absolute right-1 bottom-1 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          +{product.images.length - 1}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="line-clamp-2 font-display text-sm leading-snug font-bold text-[#111318]">
+                        {product.name}
+                      </p>
+                      <p className="truncate text-[11px] text-zinc-500">
+                        {product.sku} &bull; {product.category}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <span className="tabular-nums text-sm font-extrabold text-[#0F294A]">
+                          {formatInr(product.salePriceInr)}
+                        </span>
+                        <span className="tabular-nums text-xs text-zinc-400 line-through">
+                          {formatInr(product.mrpInr)}
+                        </span>
+                        <span
+                          className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            product.inStock
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-red-50 text-red-700"
+                          }`}
+                        >
+                          {product.inStock
+                            ? `Stock: ${product.stockCount}`
+                            : "Out of Stock"}
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate font-display text-sm font-bold text-[#111318]">
-                          {product.name}
-                        </p>
-                        <p className="truncate text-[11px] text-zinc-500">
-                          {product.sku} &bull; {product.category}
-                        </p>
-                      </div>
+                  {/* Clean Wrapped Action Bar (Never clips off mobile edge) */}
+                  <div className="grid grid-cols-2 gap-2 border-t border-[#ECEDEF] pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditProduct(product)}
+                      className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#F4F5F7] px-3 text-xs font-bold text-[#111318] transition hover:bg-zinc-200"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      <span>Edit</span>
+                    </button>
 
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openEditProduct(product)}
-                          aria-label={`Edit ${product.name}`}
-                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F4F5F7] text-[#111318] hover:bg-zinc-200"
-                        >
-                          <Edit3 className="h-4 w-4" />
-                        </button>
-
-                        {confirmDeleteId === product.id ? (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await removeProduct(product.id);
-                              setConfirmDeleteId(null);
-                            }}
-                            className="min-h-[36px] rounded-xl bg-red-600 px-2.5 text-[11px] font-bold text-white"
-                          >
-                            Delete
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(product.id)}
-                            aria-label={`Delete ${product.name}`}
-                            className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F4F5F7] text-zinc-500 hover:bg-red-50 hover:text-red-600"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      <span className="tabular-nums text-sm font-extrabold text-[#0F294A]">
-                        {formatInr(product.salePriceInr)}
-                      </span>
-                      <span className="tabular-nums text-xs text-zinc-400 line-through">
-                        {formatInr(product.mrpInr)}
-                      </span>
-                      <span
-                        className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          product.inStock
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-red-50 text-red-700"
-                        }`}
+                    {confirmDeleteId === product.id ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await removeProduct(product.id);
+                          setConfirmDeleteId(null);
+                        }}
+                        className="flex min-h-[38px] items-center justify-center rounded-xl bg-red-600 px-3 text-xs font-bold text-white hover:bg-red-700"
                       >
-                        {product.inStock
-                          ? `Stock: ${product.stockCount}`
-                          : "Out of Stock"}
-                      </span>
-                    </div>
+                        Confirm Delete
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(product.id)}
+                        className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-red-50 px-3 text-xs font-bold text-red-700 transition hover:bg-red-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1002,7 +1001,7 @@ export default function AdminDashboardPage() {
               />
             </div>
 
-            <div className="flex gap-1.5 overflow-x-auto scrollbar-none">
+            <div className="flex flex-wrap gap-1.5">
               {(
                 [
                   { id: "all", label: "All" },
@@ -1042,10 +1041,10 @@ export default function AdminDashboardPage() {
                 return (
                   <div
                     key={order.id}
-                    className="rounded-2xl border border-[#ECEDEF] bg-white p-4"
+                    className="min-w-0 overflow-hidden rounded-2xl border border-[#ECEDEF] bg-white p-4"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="space-y-1">
+                    <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="tabular-nums font-display text-sm font-extrabold text-[#0F294A]">
                             {order.orderNumber}
@@ -1202,62 +1201,66 @@ export default function AdminDashboardPage() {
               </div>
             </div>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {stories.map((st) => (
                 <div
                   key={st.id}
-                  className="flex items-center gap-3 rounded-2xl border border-[#ECEDEF] bg-white p-3.5"
+                  className="flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-[#ECEDEF] bg-white p-3.5"
                 >
-                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-[#0F294A] bg-[#151A22] sm:h-16 sm:w-16">
-                    <img
-                      src={st.image}
-                      alt={st.title}
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-[#F4F5F7] px-2 py-0.5 text-[10px] font-bold text-[#0F294A]">
-                        {st.badge}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => upsertStory({ ...st, active: !st.active })}
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          st.active
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-zinc-100 text-zinc-500"
-                        }`}
-                      >
-                        {st.active ? (
-                          <Eye className="h-3 w-3" />
-                        ) : (
-                          <EyeOff className="h-3 w-3" />
-                        )}
-                        {st.active ? "Live" : "Hidden"}
-                      </button>
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-[#0F294A] bg-[#151A22] sm:h-16 sm:w-16">
+                      <img
+                        src={st.image}
+                        alt={st.title}
+                        className="h-full w-full object-cover"
+                      />
                     </div>
-                    <p className="truncate font-display text-sm font-bold text-[#111318]">
-                      {st.title}
-                    </p>
-                    <p className="line-clamp-1 text-xs text-zinc-500">
-                      {st.offerText || st.ctaHref}
-                    </p>
-                    <p className="truncate text-[11px] font-semibold text-[#0F294A]">
-                      CTA: {st.ctaLabel} → {st.ctaHref}
-                    </p>
+
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-[#F4F5F7] px-2 py-0.5 text-[10px] font-bold text-[#0F294A]">
+                          {st.badge}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => upsertStory({ ...st, active: !st.active })}
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            st.active
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-zinc-100 text-zinc-500"
+                          }`}
+                        >
+                          {st.active ? (
+                            <Eye className="h-3 w-3" />
+                          ) : (
+                            <EyeOff className="h-3 w-3" />
+                          )}
+                          {st.active ? "Live" : "Hidden"}
+                        </button>
+                      </div>
+                      <p className="line-clamp-2 font-display text-sm font-bold text-[#111318]">
+                        {st.title}
+                      </p>
+                      <p className="line-clamp-2 text-xs text-zinc-500">
+                        {st.offerText || st.ctaHref}
+                      </p>
+                      <p className="break-all text-[11px] font-semibold text-[#0F294A]">
+                        {st.ctaLabel} → {st.ctaHref}
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  {/* Clean Wrapped Action Bar (Never clips off mobile edge) */}
+                  <div className="grid grid-cols-2 gap-2 border-t border-[#ECEDEF] pt-2.5">
                     <button
                       type="button"
                       onClick={() => openEditStory(st)}
-                      aria-label={`Edit ${st.title}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F4F5F7] text-[#111318] hover:bg-zinc-200"
+                      className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#F4F5F7] px-3 text-xs font-bold text-[#111318] transition hover:bg-zinc-200"
                     >
-                      <Edit3 className="h-4 w-4" />
+                      <Edit3 className="h-3.5 w-3.5" />
+                      <span>Edit</span>
                     </button>
+
                     {confirmDeleteStoryId === st.id ? (
                       <button
                         type="button"
@@ -1265,18 +1268,18 @@ export default function AdminDashboardPage() {
                           await removeStory(st.id);
                           setConfirmDeleteStoryId(null);
                         }}
-                        className="min-h-[36px] rounded-xl bg-red-600 px-2.5 text-[11px] font-bold text-white"
+                        className="flex min-h-[38px] items-center justify-center rounded-xl bg-red-600 px-3 text-xs font-bold text-white hover:bg-red-700"
                       >
-                        Delete
+                        Confirm Delete
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteStoryId(st.id)}
-                        aria-label={`Delete ${st.title}`}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F4F5F7] text-zinc-500 hover:bg-red-50 hover:text-red-600"
+                        className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-red-50 px-3 text-xs font-bold text-red-700 transition hover:bg-red-100"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Delete</span>
                       </button>
                     )}
                   </div>
@@ -1291,7 +1294,7 @@ export default function AdminDashboardPage() {
       {/* TAB 4: CATEGORIES                                         */}
       {/* ========================================================= */}
       {activeTab === "categories" && (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {categories.map((cat) => {
             const count = products.filter(
               (p) => p.categorySlug === cat.slug
@@ -1299,7 +1302,7 @@ export default function AdminDashboardPage() {
             return (
               <div
                 key={cat.id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-[#ECEDEF] bg-white p-3.5"
+                className="flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-[#ECEDEF] bg-white p-3.5"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <img
@@ -1307,11 +1310,11 @@ export default function AdminDashboardPage() {
                     alt={cat.name}
                     className="h-14 w-14 shrink-0 rounded-xl bg-[#F4F5F7] object-cover"
                   />
-                  <div className="min-w-0">
-                    <p className="truncate font-display text-sm font-bold text-[#111318]">
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-1 font-display text-sm font-bold text-[#111318]">
                       {cat.name}
                     </p>
-                    <p className="truncate text-xs text-zinc-500">
+                    <p className="line-clamp-1 text-xs text-zinc-500">
                       {cat.description}
                     </p>
                     <p className="truncate text-[11px] font-semibold text-[#0F294A]">
@@ -1320,15 +1323,18 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="grid grid-cols-2 gap-2 border-t border-[#ECEDEF] pt-2.5">
                   <button
                     type="button"
                     onClick={() => openEditCategory(cat)}
-                    aria-label={`Edit ${cat.name}`}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F4F5F7] text-[#111318] hover:bg-zinc-200"
+                    className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#F4F5F7] px-3 text-xs font-bold text-[#111318] transition hover:bg-zinc-200 ${
+                      categories.length <= 1 ? "col-span-2" : ""
+                    }`}
                   >
-                    <Edit3 className="h-4 w-4" />
+                    <Edit3 className="h-3.5 w-3.5" />
+                    <span>Edit</span>
                   </button>
+
                   {categories.length > 1 &&
                     (confirmDeleteCatId === cat.id ? (
                       <button
@@ -1337,18 +1343,18 @@ export default function AdminDashboardPage() {
                           await removeCategory(cat.id);
                           setConfirmDeleteCatId(null);
                         }}
-                        className="min-h-[36px] rounded-xl bg-red-600 px-2.5 text-[11px] font-bold text-white"
+                        className="flex min-h-[38px] items-center justify-center rounded-xl bg-red-600 px-3 text-xs font-bold text-white hover:bg-red-700"
                       >
-                        Delete
+                        Confirm Delete
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteCatId(cat.id)}
-                        aria-label={`Delete ${cat.name}`}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F4F5F7] text-zinc-500 hover:bg-red-50 hover:text-red-600"
+                        className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-red-50 px-3 text-xs font-bold text-red-700 transition hover:bg-red-100"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Delete</span>
                       </button>
                     ))}
                 </div>
