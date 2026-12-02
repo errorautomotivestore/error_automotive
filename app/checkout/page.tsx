@@ -17,10 +17,12 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
+import { fetchProducts } from "@/lib/data-service";
 import {
   buildWhatsAppUrl,
   formatCouponBenefit,
   formatInr,
+  getProductAvailableStock,
   storeConfig,
 } from "@/lib/store-config";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -290,6 +292,38 @@ export default function CheckoutPage() {
         removeCoupon();
         setCouponFeedback({ ok: false, text: couponCheck.message });
         setFormError(couponCheck.message);
+        setSubmitting(false);
+        return;
+      }
+    }
+
+    // Verify live stock availability against latest catalog before creating order
+    const liveProducts = await fetchProducts();
+    const qtyByProduct = new Map<string, number>();
+    for (const item of cart) {
+      qtyByProduct.set(
+        item.productId,
+        (qtyByProduct.get(item.productId) || 0) + item.qty
+      );
+    }
+    for (const item of cart) {
+      const matchedProd = liveProducts.find(
+        (p) => p.id === item.productId || p.sku === item.sku
+      );
+      if (!matchedProd) continue;
+      const avail = getProductAvailableStock(matchedProd);
+      const requested = qtyByProduct.get(item.productId) || item.qty;
+      if (avail <= 0) {
+        setFormError(
+          `${matchedProd.name} is currently Out of Stock. Please remove it from your bag to proceed.`
+        );
+        setSubmitting(false);
+        return;
+      }
+      if (requested > avail) {
+        setFormError(
+          `Only ${avail} unit${avail === 1 ? "" : "s"} left for ${matchedProd.name}. Please adjust bag quantity.`
+        );
         setSubmitting(false);
         return;
       }

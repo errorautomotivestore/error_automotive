@@ -43,6 +43,7 @@ import {
   DEFAULT_STORIES,
   formatCouponBenefit,
   formatInr,
+  getProductAvailableStock,
   storeConfig,
 } from "@/lib/store-config";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -114,6 +115,8 @@ interface StoreContextValue {
   updateCartQty: (key: string, qty: number) => void;
   removeFromCart: (key: string) => void;
   clearCart: () => void;
+  getAvailableStockForProduct: (productId: string) => number;
+  getInCartQtyForProduct: (productId: string) => number;
   applyCoupon: (
     code: string,
     context?: { email?: string; phone?: string }
@@ -319,6 +322,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     showToast("Signed out");
   }, [showToast]);
 
+  const getAvailableStockForProduct = useCallback(
+    (productId: string): number => {
+      const prod = products.find((p) => p.id === productId);
+      return getProductAvailableStock(prod);
+    },
+    [products]
+  );
+
+  const getInCartQtyForProduct = useCallback(
+    (productId: string): number => {
+      return cart
+        .filter((i) => i.productId === productId)
+        .reduce((sum, i) => sum + i.qty, 0);
+    },
+    [cart]
+  );
+
   const addToCart = useCallback(
     (
       product: Product,
@@ -326,14 +346,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       priceOverride?: number,
       openSheet = true
     ) => {
+      const liveProd = products.find((p) => p.id === product.id) || product;
+      const availableStock = getProductAvailableStock(liveProd);
+
+      if (availableStock <= 0) {
+        showToast(`${liveProd.name.slice(0, 26)} is currently Out of Stock`);
+        return;
+      }
+
+      const currentProductQty = cart
+        .filter((i) => i.productId === liveProd.id)
+        .reduce((sum, i) => sum + i.qty, 0);
+
+      if (currentProductQty >= availableStock) {
+        showToast(
+          `Only ${availableStock} ${availableStock === 1 ? "unit" : "units"} available in stock`
+        );
+        if (openSheet) setIsCartOpen(true);
+        return;
+      }
+
       const chosenVariant =
-        variantLabel || product.variants[0]?.label || "Standard";
-      const variantObj = product.variants.find((v) => v.label === chosenVariant);
+        variantLabel || liveProd.variants[0]?.label || "Standard";
+      const variantObj = liveProd.variants.find(
+        (v) => v.label === chosenVariant
+      );
       const unitPrice =
-        priceOverride ?? product.salePriceInr + (variantObj?.priceDeltaInr || 0);
-      const key = `${product.id}::${chosenVariant}`;
+        priceOverride ?? liveProd.salePriceInr + (variantObj?.priceDeltaInr || 0);
+      const key = `${liveProd.id}::${chosenVariant}`;
 
       setCart((prev) => {
+        const prevProductQty = prev
+          .filter((i) => i.productId === liveProd.id)
+          .reduce((sum, i) => sum + i.qty, 0);
+        if (prevProductQty >= availableStock) {
+          return prev;
+        }
         const existing = prev.find((i) => i.key === key);
         if (existing) {
           return prev.map((i) => (i.key === key ? { ...i, qty: i.qty + 1 } : i));
@@ -342,32 +390,63 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           {
             key,
-            productId: product.id,
-            slug: product.slug,
-            sku: product.sku,
-            name: product.name,
-            category: product.category,
-            image: product.images[0] || "/logo.png",
+            productId: liveProd.id,
+            slug: liveProd.slug,
+            sku: liveProd.sku,
+            name: liveProd.name,
+            category: liveProd.category,
+            image: liveProd.images[0] || "/logo.png",
             variantLabel: chosenVariant,
             priceInr: unitPrice,
-            mrpInr: product.mrpInr + (variantObj?.priceDeltaInr || 0),
+            mrpInr: liveProd.mrpInr + (variantObj?.priceDeltaInr || 0),
             qty: 1,
           },
         ];
       });
 
-      showToast(`Added ${product.name.slice(0, 28)}... to Bag`);
+      showToast(`Added ${liveProd.name.slice(0, 28)}... to Bag`);
       if (openSheet) setIsCartOpen(true);
     },
-    [showToast]
+    [cart, products, showToast]
   );
 
-  const updateCartQty = useCallback((key: string, qty: number) => {
-    setCart((prev) => {
-      if (qty <= 0) return prev.filter((item) => item.key !== key);
-      return prev.map((item) => (item.key === key ? { ...item, qty } : item));
-    });
-  }, []);
+  const updateCartQty = useCallback(
+    (key: string, qty: number) => {
+      if (qty <= 0) {
+        setCart((prev) => prev.filter((item) => item.key !== key));
+        return;
+      }
+
+      const targetItem = cart.find((i) => i.key === key);
+      if (!targetItem) return;
+
+      const liveProd = products.find((p) => p.id === targetItem.productId);
+      const availableStock = liveProd
+        ? getProductAvailableStock(liveProd)
+        : qty;
+      const otherVariantsQty = cart
+        .filter((i) => i.productId === targetItem.productId && i.key !== key)
+        .reduce((sum, i) => sum + i.qty, 0);
+      const maxAllowed = Math.max(0, availableStock - otherVariantsQty);
+
+      if (qty > maxAllowed) {
+        showToast(
+          availableStock === 0
+            ? `${targetItem.name.slice(0, 24)} is Out of Stock`
+            : `Only ${availableStock} ${availableStock === 1 ? "unit" : "units"} available in stock`
+        );
+      }
+
+      const finalQty = Math.min(qty, maxAllowed);
+      setCart((prev) => {
+        if (finalQty <= 0) return prev.filter((item) => item.key !== key);
+        return prev.map((item) =>
+          item.key === key ? { ...item, qty: finalQty } : item
+        );
+      });
+    },
+    [cart, products, showToast]
+  );
 
   const removeFromCart = useCallback((key: string) => {
     setCart((prev) => prev.filter((item) => item.key !== key));
@@ -726,10 +805,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           orders
         );
         setOrders(updated);
+        const refreshedProducts = await fetchProducts();
+        setProducts(refreshedProducts);
         showToast(
           paymentStatus === "PAID"
-            ? "Payment confirmed (PAID)"
-            : "Payment marked PENDING"
+            ? "Payment confirmed (PAID) • Stock deducted"
+            : "Payment marked PENDING • Stock restored"
         );
       } catch (err) {
         const msg =
@@ -831,6 +912,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         updateCartQty,
         removeFromCart,
         clearCart,
+        getAvailableStockForProduct,
+        getInCartQtyForProduct,
         applyCoupon,
         verifyCouponForCheckout,
         removeCoupon,

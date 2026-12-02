@@ -288,3 +288,10 @@ export function buildCourierTrackingUrl(
   }
   return `https://www.google.com/search?q=${encodeURIComponent(`${courierName || "track package"} ${code}`)}`;
 }
+
+export function getProductAvailableStock(
+  product: { inStock: boolean; stockCount: number } | null | undefined
+): number {
+  if (!product || !product.inStock) return 0;
+  return Math.max(0, Math.round(product.stockCount || 0));
+}

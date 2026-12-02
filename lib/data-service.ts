@@ -931,6 +931,10 @@ export async function updateOrderPaymentStatus(
   paymentStatus: PaymentStatus,
   currentOrders: Order[]
 ): Promise<Order[]> {
+  const existingOrder = currentOrders.find((o) => o.id === orderId);
+  const wasPaid = existingOrder?.paymentStatus === "PAID";
+  const willBePaid = paymentStatus === "PAID";
+
   const supabase = getSupabaseClient();
   if (supabase && isUuid(orderId)) {
     const { error } = await supabase
@@ -940,6 +944,41 @@ export async function updateOrderPaymentStatus(
     if (error) {
       throw new Error(error.message);
     }
+  } else if (existingOrder && wasPaid !== willBePaid) {
+    // Offline / non-UUID fallback: adjust local product stock symmetrically
+    const deltaSign = willBePaid ? -1 : 1;
+    const currentProducts = readLocalProducts();
+    const qtyByKey = new Map<string, number>();
+
+    for (const item of existingOrder.items) {
+      const k = item.productId || item.sku;
+      qtyByKey.set(k, (qtyByKey.get(k) || 0) + item.qty);
+    }
+
+    if (deltaSign === -1) {
+      for (const p of currentProducts) {
+        const needed = (qtyByKey.get(p.id) || 0) + (qtyByKey.get(p.sku) || 0);
+        if (needed > 0 && p.stockCount < needed) {
+          throw new Error(
+            `Not enough stock for ${p.name} (${p.stockCount} left, ${needed} requested)`
+          );
+        }
+      }
+    }
+
+    const updatedProducts = currentProducts.map((p) => {
+      const byId = qtyByKey.get(p.id) || 0;
+      const bySku = p.id === p.sku ? 0 : qtyByKey.get(p.sku) || 0;
+      const qtyChange = byId || bySku;
+      if (!qtyChange) return p;
+      const nextStock = Math.max(0, p.stockCount + deltaSign * qtyChange);
+      return {
+        ...p,
+        stockCount: nextStock,
+        inStock: nextStock > 0,
+      };
+    });
+    writeLocalProducts(updatedProducts);
   }
 
   const updated = currentOrders.map((o) =>

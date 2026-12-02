@@ -16,7 +16,11 @@ import {
 } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import { FlashCountdown } from "@/components/store/FlashCountdown";
-import { buildWhatsAppUrl, formatInr } from "@/lib/store-config";
+import {
+  buildWhatsAppUrl,
+  formatInr,
+  getProductAvailableStock,
+} from "@/lib/store-config";
 
 function evaluatePincodeEta(pin: string): {
   valid: boolean;
@@ -59,7 +63,7 @@ export default function ProductDetailPage({
 }) {
   const { slug } = use(params);
   const router = useRouter();
-  const { products, addToCart } = useStore();
+  const { products, addToCart, getInCartQtyForProduct } = useStore();
 
   const product = useMemo(
     () => products.find((p) => p.slug === slug) || null,
@@ -128,9 +132,18 @@ export default function ProductDetailPage({
   };
 
   const handleBuyNow = () => {
-    addToCart(product, activeVariant?.label, finalPrice, false);
+    const avail = getProductAvailableStock(product);
+    if (avail <= 0) return;
+    if (getInCartQtyForProduct(product.id) < avail) {
+      addToCart(product, activeVariant?.label, finalPrice, false);
+    }
     router.push("/checkout");
   };
+
+  const availableStock = getProductAvailableStock(product);
+  const isOutOfStock = availableStock <= 0;
+  const inCartQty = getInCartQtyForProduct(product.id);
+  const atMaxStock = !isOutOfStock && inCartQty >= availableStock;
 
   const handlePincodeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -278,9 +291,19 @@ export default function ProductDetailPage({
                 {formatInr(finalMrp)}
               </span>
             )}
-            <span className="ml-auto rounded bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 border border-emerald-200">
-              In Stock • 24H Dispatch
-            </span>
+            {isOutOfStock ? (
+              <span className="ml-auto rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700">
+                Out of Stock
+              </span>
+            ) : availableStock <= 5 ? (
+              <span className="tabular-nums ml-auto rounded border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900">
+                Only {availableStock} Left • 24H Dispatch
+              </span>
+            ) : (
+              <span className="tabular-nums ml-auto rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                In Stock ({availableStock}) • 24H Dispatch
+              </span>
+            )}
           </div>
 
           {/* Variant Pills (Option 4 Flat D2C) */}
@@ -321,18 +344,24 @@ export default function ProductDetailPage({
           <div className="hidden gap-2.5 md:flex">
             <button
               type="button"
+              disabled={isOutOfStock || atMaxStock}
               onClick={() => addToCart(product, activeVariant?.label, finalPrice)}
-              className="flex min-h-[48px] flex-1 items-center justify-center rounded border border-[#18181B] bg-white px-5 text-xs font-bold text-[#18181B] transition hover:bg-[#18181B] hover:text-white"
+              className="flex min-h-[48px] flex-1 items-center justify-center rounded border border-[#18181B] bg-white px-5 text-xs font-bold text-[#18181B] transition hover:bg-[#18181B] hover:text-white disabled:cursor-not-allowed disabled:border-zinc-300 disabled:bg-zinc-100 disabled:text-zinc-400"
             >
-              Add to cart
+              {isOutOfStock
+                ? "Out of Stock"
+                : atMaxStock
+                ? `Max ${availableStock} in Bag`
+                : "Add to cart"}
             </button>
 
             <button
               type="button"
+              disabled={isOutOfStock}
               onClick={handleBuyNow}
-              className="flex min-h-[48px] flex-1 items-center justify-center rounded bg-[#0F294A] px-5 text-xs font-bold text-white transition hover:bg-[#091B33]"
+              className="flex min-h-[48px] flex-1 items-center justify-center rounded bg-[#0F294A] px-5 text-xs font-bold text-white transition hover:bg-[#091B33] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
             >
-              Buy now (WhatsApp UPI)
+              {isOutOfStock ? "Sold Out" : "Buy now (WhatsApp UPI)"}
             </button>
 
             <a
@@ -432,10 +461,11 @@ export default function ProductDetailPage({
         <div className="flex items-center gap-2">
           <button
             type="button"
+            disabled={isOutOfStock || atMaxStock}
             onClick={() => addToCart(product, activeVariant?.label, finalPrice)}
-            className="flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-xs font-bold text-[#111318]"
+            className="flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-xs font-bold text-[#111318] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            + Bag
+            {isOutOfStock ? "Sold Out" : atMaxStock ? "Max Added" : "+ Bag"}
           </button>
 
           <a
@@ -450,10 +480,11 @@ export default function ProductDetailPage({
 
           <button
             type="button"
+            disabled={isOutOfStock}
             onClick={handleBuyNow}
-            className="flex min-h-[44px] flex-[1.4] items-center justify-center rounded-xl bg-[#0F294A] px-3 text-xs font-extrabold text-white hover:bg-[#091B33]"
+            className="flex min-h-[44px] flex-[1.4] items-center justify-center rounded-xl bg-[#0F294A] px-3 text-xs font-extrabold text-white hover:bg-[#091B33] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
           >
-            Buy (WhatsApp)
+            {isOutOfStock ? "Out of Stock" : "Buy (WhatsApp)"}
           </button>
         </div>
       </div>

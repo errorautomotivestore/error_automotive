@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Check, Plus } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
-import { formatInr } from "@/lib/store-config";
+import { formatInr, getProductAvailableStock } from "@/lib/store-config";
 import { Product } from "@/lib/types";
 
 interface ProductCardProps {
@@ -13,8 +13,13 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
-  const { addToCart } = useStore();
+  const { addToCart, getInCartQtyForProduct } = useStore();
   const [justAdded, setJustAdded] = useState(false);
+
+  const availableStock = getProductAvailableStock(product);
+  const isOutOfStock = availableStock <= 0;
+  const inCartQty = getInCartQtyForProduct(product.id);
+  const atMaxStock = !isOutOfStock && inCartQty >= availableStock;
 
   const discountPct = Math.max(
     0,
@@ -24,9 +29,12 @@ export function ProductCard({ product }: ProductCardProps) {
   const handleQuickAdd = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    if (isOutOfStock) return;
     addToCart(product, product.variants[0]?.label);
-    setJustAdded(true);
-    setTimeout(() => setJustAdded(false), 900);
+    if (!atMaxStock) {
+      setJustAdded(true);
+      setTimeout(() => setJustAdded(false), 900);
+    }
   };
 
   return (
@@ -41,23 +49,49 @@ export function ProductCard({ product }: ProductCardProps) {
             src={product.images[0] || "/logo.png"}
             alt={product.name}
             loading="lazy"
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+            className={`h-full w-full object-cover transition duration-500 ${
+              isOutOfStock
+                ? "opacity-55 grayscale"
+                : "group-hover:scale-105"
+            }`}
           />
         </Link>
 
-        {discountPct > 0 && (
-          <span className="tabular-nums pointer-events-none absolute top-2.5 left-2.5 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-[#111318] shadow-xs">
-            -{discountPct}%
+        {isOutOfStock ? (
+          <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-extrabold text-white shadow-xs">
+            OUT OF STOCK
           </span>
+        ) : (
+          <>
+            {discountPct > 0 && (
+              <span className="tabular-nums pointer-events-none absolute top-2.5 left-2.5 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-[#111318] shadow-xs">
+                -{discountPct}%
+              </span>
+            )}
+            {availableStock <= 5 && (
+              <span className="tabular-nums pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900 shadow-xs">
+                Only {availableStock} left
+              </span>
+            )}
+          </>
         )}
 
         <button
           type="button"
+          disabled={isOutOfStock}
           onClick={handleQuickAdd}
-          aria-label={`Quick add ${product.name} to bag`}
+          aria-label={
+            isOutOfStock
+              ? `${product.name} out of stock`
+              : `Quick add ${product.name} to bag`
+          }
           className={`absolute right-2.5 bottom-2.5 flex h-10 w-10 items-center justify-center rounded-full shadow-md transition active:scale-95 ${
-            justAdded
+            isOutOfStock
+              ? "cursor-not-allowed bg-zinc-300 text-zinc-500 shadow-none"
+              : justAdded
               ? "bg-emerald-600 text-white"
+              : atMaxStock
+              ? "bg-zinc-700 text-white"
               : "bg-[#0F294A] text-white hover:bg-[#091B33]"
           }`}
         >
