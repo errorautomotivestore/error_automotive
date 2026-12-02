@@ -79,7 +79,24 @@ create policy "Create orders" on public.orders
 grant insert on public.orders to anon, authenticated;
 grant select, update on public.orders to authenticated;
 
--- 5. Immediately confirm any previously unconfirmed users (when manual confirmation is disabled)
+-- 5. Auto-confirm every new signup & existing users (no email verification barrier)
+create or replace function public.auto_confirm_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  new.email_confirmed_at := coalesce(new.email_confirmed_at, now());
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_auto_confirm on auth.users;
+create trigger on_auth_user_auto_confirm
+  before insert on auth.users
+  for each row execute function public.auto_confirm_new_user();
+
 update auth.users
 set email_confirmed_at = coalesce(email_confirmed_at, now())
 where email_confirmed_at is null;

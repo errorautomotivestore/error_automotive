@@ -75,9 +75,6 @@ export default function AccountPage() {
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSuccess, setAuthSuccess] = useState<string | null>(null);
-  const [needsVerificationEmail, setNeedsVerificationEmail] = useState<
-    string | null
-  >(null);
 
   // Editable Profile Shipping Form
   const [editName, setEditName] = useState("");
@@ -112,7 +109,6 @@ export default function AccountPage() {
     e.preventDefault();
     setAuthError(null);
     setAuthSuccess(null);
-    setNeedsVerificationEmail(null);
 
     const supabase = getSupabaseClient();
     if (!supabase) {
@@ -129,9 +125,8 @@ export default function AccountPage() {
 
     if (error) {
       if (error.message.toLowerCase().includes("email not confirmed")) {
-        setNeedsVerificationEmail(email.trim().toLowerCase());
         setAuthError(
-          "Your email is not verified yet. Please click the verification link sent to your inbox."
+          "This account is pending Supabase confirmation. Admin: run migration_no_email_verification.sql once in Supabase SQL Editor and turn off 'Confirm email' in Supabase Auth settings."
         );
       } else {
         setAuthError(error.message);
@@ -146,7 +141,6 @@ export default function AccountPage() {
     e.preventDefault();
     setAuthError(null);
     setAuthSuccess(null);
-    setNeedsVerificationEmail(null);
 
     const supabase = getSupabaseClient();
     if (!supabase) {
@@ -161,64 +155,44 @@ export default function AccountPage() {
 
     setAuthSubmitting(true);
     const cleanEmail = email.trim().toLowerCase();
-    const redirectTo =
-      typeof window !== "undefined"
-        ? `${window.location.origin}/auth/callback`
-        : undefined;
 
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail,
       password,
       options: {
-        emailRedirectTo: redirectTo,
         data: {
           full_name: fullName.trim(),
           phone: phone.trim(),
         },
       },
     });
-    setAuthSubmitting(false);
 
     if (error) {
+      setAuthSubmitting(false);
       setAuthError(error.message);
       return;
     }
 
     if (data.user && data.session) {
+      setAuthSubmitting(false);
       showToast("Account created & signed in!");
-    } else {
-      setNeedsVerificationEmail(cleanEmail);
-      setAuthSuccess(
-        `Verification email sent to ${cleanEmail}. Check your inbox (and spam folder) and click the verification link before signing in.`
-      );
-      setAuthTab("signin");
+      return;
     }
-  };
 
-  const handleResendVerification = async () => {
-    const targetEmail = needsVerificationEmail || email.trim().toLowerCase();
-    if (!targetEmail) return;
-    const supabase = getSupabaseClient();
-    if (!supabase) return;
-
-    setAuthSubmitting(true);
-    const { error } = await supabase.auth.resend({
-      type: "signup",
-      email: targetEmail,
-      options: {
-        emailRedirectTo:
-          typeof window !== "undefined"
-            ? `${window.location.origin}/auth/callback`
-            : undefined,
-      },
+    // Immediately sign in using auto-confirmed DB trigger (no verification email step needed)
+    const { error: signInErr } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password,
     });
     setAuthSubmitting(false);
 
-    if (error) {
-      setAuthError(error.message);
+    if (!signInErr) {
+      showToast("Account created & signed in!");
     } else {
-      setAuthSuccess(`Fresh verification email sent to ${targetEmail}.`);
-      setAuthError(null);
+      setAuthSuccess(
+        `Account created for ${cleanEmail}. Sign in right below with your password.`
+      );
+      setAuthTab("signin");
     }
   };
 
@@ -398,17 +372,6 @@ export default function AccountPage() {
             >
               {authError}
             </div>
-          )}
-
-          {needsVerificationEmail && (
-            <button
-              type="button"
-              onClick={handleResendVerification}
-              disabled={authSubmitting}
-              className="mt-3 w-full rounded-xl border border-[#0F294A]/25 bg-sky-50 py-2.5 text-xs font-bold text-[#0F294A] hover:bg-sky-100"
-            >
-              Resend Verification Email to {needsVerificationEmail}
-            </button>
           )}
 
           {authTab === "signin" && (

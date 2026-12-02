@@ -166,16 +166,10 @@ export default function CheckoutPage() {
     if (!supabase || !cleanEmail) return "existing";
 
     try {
-      const redirectTo =
-        typeof window !== "undefined"
-          ? `${window.location.origin}/auth/callback?next=/account`
-          : undefined;
-
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
         password: storeConfig.defaultCustomerPassword,
         options: {
-          emailRedirectTo: redirectTo,
           data: {
             full_name: customerName.trim(),
             phone: phone.trim(),
