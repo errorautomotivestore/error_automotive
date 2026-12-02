@@ -10,30 +10,45 @@ import React, {
 } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
+  checkFirstOrderEligibility,
   createOrder,
   deleteCategoryById,
+  deleteCouponById,
   deleteProductById,
   deleteStoryById,
   fetchCategories,
+  fetchCoupons,
   fetchOrders,
   fetchProducts,
   fetchStories,
   fetchUserProfile,
   isAdminEmail,
+  isFirstTimeCustomerLocally,
   saveCategory,
+  saveCoupon,
   saveProduct,
   saveStory,
+  syncDefaultCouponsToDb,
   syncDefaultStoriesToDb,
   syncSeedCatalogToDb,
   updateOrderPaymentStatus,
   updateOrderStatus,
 } from "@/lib/data-service";
 import { SEED_PRODUCTS } from "@/lib/seed-products";
-import { DEFAULT_CATEGORIES, DEFAULT_STORIES, storeConfig } from "@/lib/store-config";
+import {
+  calculateCouponDiscount,
+  DEFAULT_CATEGORIES,
+  DEFAULT_COUPONS,
+  DEFAULT_STORIES,
+  formatCouponBenefit,
+  formatInr,
+  storeConfig,
+} from "@/lib/store-config";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
   CartItem,
   CategoryItem,
+  Coupon,
   Order,
   OrderStatus,
   PaymentStatus,
@@ -54,6 +69,7 @@ interface StoreContextValue {
   categories: CategoryItem[];
   products: Product[];
   stories: StoryHighlight[];
+  coupons: Coupon[];
   orders: Order[];
   cart: CartItem[];
   searchQuery: string;
@@ -64,6 +80,8 @@ interface StoreContextValue {
   maxPriceInr: number | null;
   filterSheetMode: "filter" | "sort";
   appliedCoupon: string;
+  appliedCouponObj: Coupon | null;
+  isEligibleFirstOrder: boolean;
   isCartOpen: boolean;
   isFilterOpen: boolean;
   isMenuOpen: boolean;
@@ -95,7 +113,15 @@ interface StoreContextValue {
   updateCartQty: (key: string, qty: number) => void;
   removeFromCart: (key: string) => void;
   clearCart: () => void;
-  applyCoupon: (code: string) => { ok: boolean; message: string };
+  applyCoupon: (
+    code: string,
+    context?: { email?: string; phone?: string }
+  ) => { ok: boolean; message: string };
+  verifyCouponForCheckout: (
+    code: string,
+    email?: string,
+    phone?: string
+  ) => Promise<{ ok: boolean; message: string }>;
   removeCoupon: () => void;
   placeOrder: (order: Order) => Promise<Order>;
   upsertProduct: (product: Product) => Promise<void>;
@@ -105,6 +131,9 @@ interface StoreContextValue {
   upsertStory: (story: StoryHighlight) => Promise<void>;
   removeStory: (storyId: string) => Promise<void>;
   restoreDefaultStories: () => Promise<void>;
+  upsertCoupon: (coupon: Coupon) => Promise<void>;
+  deleteCoupon: (couponId: string) => Promise<void>;
+  restoreDefaultCoupons: () => Promise<void>;
   changeOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
   changeOrderPaymentStatus: (
     orderId: string,
@@ -126,6 +155,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
   const [products, setProducts] = useState<Product[]>(SEED_PRODUCTS);
   const [stories, setStories] = useState<StoryHighlight[]>(DEFAULT_STORIES);
+  const [coupons, setCoupons] = useState<Coupon[]>(DEFAULT_COUPONS);
   const [orders, setOrders] = useState<Order[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -172,14 +202,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [toastMessage]);
 
   const loadSessionAndCatalog = useCallback(async (activeUser: User | null) => {
-    const [loadedCategories, loadedProducts, loadedStories] = await Promise.all([
-      fetchCategories(),
-      fetchProducts(),
-      fetchStories(),
-    ]);
+    const [loadedCategories, loadedProducts, loadedStories, loadedCoupons] =
+      await Promise.all([
+        fetchCategories(),
+        fetchProducts(),
+        fetchStories(),
+        fetchCoupons(),
+      ]);
     setCategories(loadedCategories);
     setProducts(loadedProducts);
     setStories(loadedStories);
+    setCoupons(loadedCoupons);
 
     if (activeUser) {
       const prof = await fetchUserProfile(activeUser.id);
@@ -340,26 +373,117 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const applyCoupon = useCallback((rawCode: string) => {
-    const code = rawCode.trim().toUpperCase();
-    if (!code) return { ok: false, message: "Enter a coupon code" };
-    if (code === storeConfig.defaultCoupon) {
-      setAppliedCoupon(code);
+  const subtotalInr = useMemo(
+    () => cart.reduce((sum, item) => sum + item.priceInr * item.qty, 0),
+    [cart]
+  );
+
+  const isEligibleFirstOrder = useMemo(
+    () =>
+      isFirstTimeCustomerLocally(
+        orders,
+        Boolean(user),
+        user?.email || profile?.email || "",
+        profile?.phone || ""
+      ),
+    [orders, profile?.email, profile?.phone, user]
+  );
+
+  const appliedCouponObj = useMemo(() => {
+    if (!appliedCoupon) return null;
+    const norm = appliedCoupon.trim().toUpperCase();
+    return (
+      coupons.find((c) => c.active && c.code.toUpperCase() === norm) || null
+    );
+  }, [appliedCoupon, coupons]);
+
+  const applyCoupon = useCallback(
+    (rawCode: string, context?: { email?: string; phone?: string }) => {
+      const code = rawCode.trim().toUpperCase();
+      if (!code) return { ok: false, message: "Enter a coupon code" };
+
+      const match = coupons.find(
+        (c) => c.active && c.code.trim().toUpperCase() === code
+      );
+      if (!match) {
+        const activeCodes = coupons.filter((c) => c.active).map((c) => c.code);
+        const hint =
+          activeCodes.length > 0
+            ? ` Try ${activeCodes.slice(0, 2).join(" or ")}.`
+            : "";
+        return {
+          ok: false,
+          message: `Invalid or expired coupon code.${hint}`,
+        };
+      }
+
+      if (match.minOrderInr > 0 && subtotalInr < match.minOrderInr) {
+        const remaining = match.minOrderInr - subtotalInr;
+        return {
+          ok: false,
+          message: `${match.code} requires minimum bag value of ${formatInr(match.minOrderInr)}. Add ${formatInr(remaining)} more.`,
+        };
+      }
+
+      if (match.firstOrderOnly) {
+        const localOk = isFirstTimeCustomerLocally(
+          orders,
+          Boolean(user),
+          context?.email || user?.email || profile?.email || "",
+          context?.phone || profile?.phone || ""
+        );
+        if (!localOk) {
+          return {
+            ok: false,
+            message: `${match.code} is valid only on a customer's first order.`,
+          };
+        }
+      }
+
+      setAppliedCoupon(match.code);
       try {
-        window.localStorage.setItem(COUPON_STORAGE_KEY, code);
+        window.localStorage.setItem(COUPON_STORAGE_KEY, match.code);
       } catch {
         // Ignore
       }
       return {
         ok: true,
-        message: `${code} applied! ${storeConfig.defaultCouponDiscountPercent}% instant off unlocked.`,
+        message: `${match.code} applied! ${formatCouponBenefit(match)} unlocked.`,
       };
-    }
-    return {
-      ok: false,
-      message: `Invalid code. Try ${storeConfig.defaultCoupon} for ${storeConfig.defaultCouponDiscountPercent}% off.`,
-    };
-  }, []);
+    },
+    [coupons, orders, profile?.email, profile?.phone, subtotalInr, user]
+  );
+
+  const verifyCouponForCheckout = useCallback(
+    async (rawCode: string, email?: string, phone?: string) => {
+      const syncCheck = applyCoupon(rawCode, { email, phone });
+      if (!syncCheck.ok) return syncCheck;
+
+      const code = rawCode.trim().toUpperCase();
+      const match = coupons.find(
+        (c) => c.active && c.code.trim().toUpperCase() === code
+      );
+      if (match?.firstOrderOnly) {
+        const dbEligibility = await checkFirstOrderEligibility(
+          email,
+          phone,
+          orders,
+          Boolean(user)
+        );
+        if (!dbEligibility.eligible) {
+          return {
+            ok: false,
+            message:
+              dbEligibility.reason ||
+              `${match.code} is valid only on a customer's first order.`,
+          };
+        }
+      }
+
+      return syncCheck;
+    },
+    [applyCoupon, coupons, orders, user]
+  );
 
   const removeCoupon = useCallback(() => {
     setAppliedCoupon("");
@@ -370,19 +494,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const subtotalInr = useMemo(
-    () => cart.reduce((sum, item) => sum + item.priceInr * item.qty, 0),
-    [cart]
-  );
-
   const discountInr = useMemo(() => {
-    if (appliedCoupon === storeConfig.defaultCoupon && subtotalInr > 0) {
-      return Math.round(
-        (subtotalInr * storeConfig.defaultCouponDiscountPercent) / 100
-      );
-    }
-    return 0;
-  }, [appliedCoupon, subtotalInr]);
+    if (!appliedCouponObj) return 0;
+    if (appliedCouponObj.firstOrderOnly && !isEligibleFirstOrder) return 0;
+    return calculateCouponDiscount(appliedCouponObj, subtotalInr);
+  }, [appliedCouponObj, isEligibleFirstOrder, subtotalInr]);
 
   const afterDiscount = Math.max(0, subtotalInr - discountInr);
 
@@ -532,6 +648,50 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [showToast]);
 
+  const upsertCoupon = useCallback(
+    async (coupon: Coupon) => {
+      try {
+        const updated = await saveCoupon(coupon);
+        setCoupons(updated);
+        showToast(`Saved coupon: ${coupon.code.toUpperCase()}`);
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Failed to save coupon.";
+        showToast(msg);
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
+  const deleteCoupon = useCallback(
+    async (couponId: string) => {
+      try {
+        const updated = await deleteCouponById(couponId);
+        setCoupons(updated);
+        showToast("Coupon deleted");
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Failed to delete coupon.";
+        showToast(msg);
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
+  const restoreDefaultCoupons = useCallback(async () => {
+    try {
+      const updated = await syncDefaultCouponsToDb();
+      setCoupons(updated);
+      showToast("Restored default starter coupons");
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Failed to restore coupons.";
+      showToast(msg);
+    }
+  }, [showToast]);
+
   const changeOrderStatus = useCallback(
     async (orderId: string, status: OrderStatus) => {
       try {
@@ -596,6 +756,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         categories,
         products,
         stories,
+        coupons,
         orders,
         cart,
         searchQuery,
@@ -606,6 +767,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         maxPriceInr,
         filterSheetMode,
         appliedCoupon,
+        appliedCouponObj,
+        isEligibleFirstOrder,
         isCartOpen,
         isFilterOpen,
         isMenuOpen,
@@ -633,6 +796,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         removeFromCart,
         clearCart,
         applyCoupon,
+        verifyCouponForCheckout,
         removeCoupon,
         placeOrder,
         upsertProduct,
@@ -642,6 +806,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         upsertStory,
         removeStory,
         restoreDefaultStories,
+        upsertCoupon,
+        deleteCoupon,
+        restoreDefaultCoupons,
         changeOrderStatus,
         changeOrderPaymentStatus,
         syncDefaultCatalog,

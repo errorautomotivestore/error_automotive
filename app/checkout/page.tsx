@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -11,12 +11,18 @@ import {
   MessageCircle,
   ShieldCheck,
   ShoppingBag,
+  Sparkles,
   Tag,
   Truck,
   UserCheck,
 } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
-import { buildWhatsAppUrl, formatInr, storeConfig } from "@/lib/store-config";
+import {
+  buildWhatsAppUrl,
+  formatCouponBenefit,
+  formatInr,
+  storeConfig,
+} from "@/lib/store-config";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { Order, PaymentMethod } from "@/lib/types";
 
@@ -60,13 +66,17 @@ export default function CheckoutPage() {
     user,
     profile,
     cart,
+    coupons,
     subtotalInr,
     discountInr,
     shippingInr,
     totalInr,
     freeShippingRemaining,
     appliedCoupon,
+    appliedCouponObj,
+    isEligibleFirstOrder,
     applyCoupon,
+    verifyCouponForCheckout,
     removeCoupon,
     placeOrder,
     clearCart,
@@ -76,6 +86,19 @@ export default function CheckoutPage() {
   const hasRazorpay = Boolean(
     process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID?.startsWith("rzp_")
   );
+
+  const visibleCoupons = useMemo(
+    () =>
+      coupons.filter(
+        (c) => c.active && (!c.firstOrderOnly || isEligibleFirstOrder)
+      ),
+    [coupons, isEligibleFirstOrder]
+  );
+
+  const suggestedCode =
+    visibleCoupons[0]?.code ||
+    coupons.find((c) => c.active)?.code ||
+    storeConfig.defaultCoupon;
 
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
@@ -87,9 +110,12 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("WHATSAPP_UPI");
   const [couponInput, setCouponInput] = useState(
-    appliedCoupon || storeConfig.defaultCoupon
+    appliedCoupon || suggestedCode
   );
-  const [couponFeedback, setCouponFeedback] = useState<string | null>(null);
+  const [couponFeedback, setCouponFeedback] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
@@ -113,8 +139,14 @@ export default function CheckoutPage() {
 
   const handleApplyCoupon = (e: React.FormEvent) => {
     e.preventDefault();
-    const res = applyCoupon(couponInput);
-    setCouponFeedback(res.message);
+    const res = applyCoupon(couponInput, { email, phone });
+    setCouponFeedback({ ok: res.ok, text: res.message });
+  };
+
+  const handleChipApply = (code: string) => {
+    setCouponInput(code);
+    const res = applyCoupon(code, { email, phone });
+    setCouponFeedback({ ok: res.ok, text: res.message });
   };
 
   const progressPct = Math.min(
@@ -254,6 +286,21 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
 
+    if (appliedCouponObj) {
+      const couponCheck = await verifyCouponForCheckout(
+        appliedCouponObj.code,
+        cleanEmail,
+        phone.trim()
+      );
+      if (!couponCheck.ok) {
+        removeCoupon();
+        setCouponFeedback({ ok: false, text: couponCheck.message });
+        setFormError(couponCheck.message);
+        setSubmitting(false);
+        return;
+      }
+    }
+
     if (paymentMethod === "RAZORPAY" && hasRazorpay) {
       const rzpKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
       const loaded = await loadRazorpayScript();
@@ -313,6 +360,13 @@ export default function CheckoutPage() {
       `Name: ${confirmedOrder.customerName}`,
       `Phone: ${confirmedOrder.phone}`,
       `Total Amount: ${formatInr(confirmedOrder.totalInr)}`,
+      ...(confirmedOrder.couponCode && confirmedOrder.discountInr > 0
+        ? [
+            `Coupon Applied: ${confirmedOrder.couponCode} (-${formatInr(
+              confirmedOrder.discountInr
+            )})`,
+          ]
+        : []),
       `Payment Status: ${confirmedOrder.paymentStatus} (Ready to pay via UPI/WhatsApp)`,
       `Address: ${confirmedOrder.addressLine}, ${confirmedOrder.city}, ${confirmedOrder.state} - ${confirmedOrder.pincode}`,
       `Items:`,
@@ -793,17 +847,25 @@ export default function CheckoutPage() {
               ))}
             </div>
 
-            {/* Coupon Box */}
-            <form onSubmit={handleApplyCoupon} className="space-y-2">
-              <label className="flex items-center gap-1.5 text-xs font-bold text-[#0F294A]">
-                <Tag className="h-3.5 w-3.5" /> Promo Coupon
-              </label>
+            {/* Coupon Box + Available Offer Chips */}
+            <form onSubmit={handleApplyCoupon} className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-[#0F294A]">
+                  <Tag className="h-3.5 w-3.5" /> Promo Coupon
+                </label>
+                {appliedCouponObj && (
+                  <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                    {formatCouponBenefit(appliedCouponObj)}
+                  </span>
+                )}
+              </div>
+
               <div className="flex min-w-0 gap-2">
                 <input
                   type="text"
                   value={couponInput}
                   onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                  placeholder={storeConfig.defaultCoupon}
+                  placeholder={suggestedCode}
                   className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base font-bold uppercase text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
                 />
                 {appliedCoupon ? (
@@ -811,7 +873,7 @@ export default function CheckoutPage() {
                     type="button"
                     onClick={() => {
                       removeCoupon();
-                      setCouponFeedback("Coupon removed.");
+                      setCouponFeedback({ ok: true, text: "Coupon removed." });
                     }}
                     className="min-h-[42px] rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-4 text-xs font-bold text-[#111318]"
                   >
@@ -826,9 +888,73 @@ export default function CheckoutPage() {
                   </button>
                 )}
               </div>
+
+              {visibleCoupons.length > 0 && (
+                <div className="space-y-1.5 rounded-xl border border-dashed border-[#0F294A]/25 bg-[#F4F7FC] p-2.5">
+                  <p className="text-[11px] font-bold text-[#0F294A]">
+                    Available Offers (tap to apply)
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {visibleCoupons.map((c) => {
+                      const activeChip = appliedCouponObj?.id === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => handleChipApply(c.code)}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                            activeChip
+                              ? "border-emerald-600 bg-emerald-600 text-white"
+                              : "border-[#0F294A]/20 bg-white text-[#0F294A] hover:border-[#0F294A]"
+                          }`}
+                        >
+                          {c.firstOrderOnly && (
+                            <Sparkles className="h-3 w-3 shrink-0" />
+                          )}
+                          <span>{c.code}</span>
+                          <span className="opacity-80">
+                            • {formatCouponBenefit(c)}
+                          </span>
+                          {c.minOrderInr > 0 && (
+                            <span className="opacity-75">
+                              (Min {formatInr(c.minOrderInr)})
+                            </span>
+                          )}
+                          {c.firstOrderOnly && (
+                            <span
+                              className={`rounded px-1 py-0.5 text-[9px] font-extrabold uppercase ${
+                                activeChip
+                                  ? "bg-white/20 text-white"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              1st Order
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {appliedCouponObj &&
+                appliedCouponObj.minOrderInr > 0 &&
+                subtotalInr < appliedCouponObj.minOrderInr && (
+                  <p className="text-[11px] font-semibold text-amber-700">
+                    Minimum order {formatInr(appliedCouponObj.minOrderInr)} required for{" "}
+                    {appliedCouponObj.code}. Add{" "}
+                    {formatInr(appliedCouponObj.minOrderInr - subtotalInr)} more.
+                  </p>
+                )}
+
               {couponFeedback && (
-                <p className="text-[11px] font-semibold text-zinc-600">
-                  {couponFeedback}
+                <p
+                  className={`text-[11px] font-semibold ${
+                    couponFeedback.ok ? "text-emerald-700" : "text-red-600"
+                  }`}
+                >
+                  {couponFeedback.text}
                 </p>
               )}
             </form>

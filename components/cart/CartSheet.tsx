@@ -1,22 +1,28 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Minus,
   Plus,
   ShoppingBag,
+  Sparkles,
   Tag,
   Trash2,
   Truck,
 } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
-import { formatInr, storeConfig } from "@/lib/store-config";
+import {
+  formatCouponBenefit,
+  formatInr,
+  storeConfig,
+} from "@/lib/store-config";
 
 export function CartSheet() {
   const {
     cart,
+    coupons,
     isCartOpen,
     setIsCartOpen,
     updateCartQty,
@@ -28,9 +34,33 @@ export function CartSheet() {
     totalItems,
     freeShippingRemaining,
     appliedCoupon,
+    appliedCouponObj,
+    isEligibleFirstOrder,
     applyCoupon,
     removeCoupon,
   } = useStore();
+
+  const [couponInput, setCouponInput] = useState("");
+  const [couponMsg, setCouponMsg] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
+
+  const visibleCoupons = useMemo(
+    () =>
+      coupons.filter(
+        (c) => c.active && (!c.firstOrderOnly || isEligibleFirstOrder)
+      ),
+    [coupons, isEligibleFirstOrder]
+  );
+
+  const featuredOffer = visibleCoupons[0] || coupons.find((c) => c.active);
+
+  const handleApplyCode = (raw: string) => {
+    const res = applyCoupon(raw);
+    setCouponMsg({ ok: res.ok, text: res.message });
+    if (res.ok) setCouponInput("");
+  };
 
   const progressPct = Math.min(
     100,
@@ -120,8 +150,17 @@ export function CartSheet() {
             Your Bag is Empty
           </p>
           <p className="mt-1 max-w-xs text-xs text-zinc-500">
-            Add performance mods, LEDs, or body kits and apply{" "}
-            <span className="font-bold text-[#0F294A]">{storeConfig.defaultCoupon}</span> for 10% off.
+            {featuredOffer ? (
+              <>
+                Add performance mods, LEDs, or body kits and apply{" "}
+                <span className="font-bold text-[#0F294A]">
+                  {featuredOffer.code}
+                </span>{" "}
+                for {formatCouponBenefit(featuredOffer)}.
+              </>
+            ) : (
+              "Add performance mods, LEDs, or body kits to build your setup."
+            )}
           </p>
           <button
             type="button"
@@ -133,30 +172,112 @@ export function CartSheet() {
         </div>
       ) : (
         <div className="space-y-3">
-          {/* Quick coupon pill */}
-          <div className="flex items-center justify-between rounded border border-dashed border-amber-400 bg-amber-50 px-3 py-2 text-xs">
-            <span className="flex items-center gap-1.5 font-semibold text-amber-900">
-              <Tag className="h-3.5 w-3.5" />
-              {appliedCoupon
-                ? `${appliedCoupon} Applied (10% Off)`
-                : `Use ${storeConfig.defaultCoupon} for 10% Off`}
-            </span>
-            {appliedCoupon ? (
-              <button
-                type="button"
-                onClick={removeCoupon}
-                className="min-h-[36px] px-2 font-bold text-zinc-700 underline"
+          {/* Coupons Box + Quick-Apply Promo Chips */}
+          <div className="space-y-2 rounded-xl border border-dashed border-[#0F294A]/35 bg-[#F4F7FC] p-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex min-w-0 items-center gap-1.5 font-bold text-[#0F294A]">
+                <Tag className="h-3.5 w-3.5 shrink-0" />
+                {appliedCouponObj ? (
+                  <span className="truncate">
+                    {appliedCouponObj.code} Applied •{" "}
+                    {formatCouponBenefit(appliedCouponObj)}
+                  </span>
+                ) : (
+                  <span>Offers &amp; Coupons</span>
+                )}
+              </span>
+              {appliedCoupon && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    removeCoupon();
+                    setCouponMsg(null);
+                  }}
+                  className="shrink-0 font-bold text-zinc-700 underline"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+
+            {appliedCouponObj &&
+              appliedCouponObj.minOrderInr > 0 &&
+              subtotalInr < appliedCouponObj.minOrderInr && (
+                <p className="text-[11px] font-semibold text-amber-700">
+                  Add {formatInr(appliedCouponObj.minOrderInr - subtotalInr)}{" "}
+                  more to activate {appliedCouponObj.code} discount.
+                </p>
+              )}
+
+            {!appliedCoupon && (
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  placeholder={featuredOffer?.code || storeConfig.defaultCoupon}
+                  className="min-h-[38px] min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2.5 text-base font-bold uppercase text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:outline-none sm:text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleApplyCode(couponInput)}
+                  className="min-h-[38px] shrink-0 rounded-lg bg-[#0F294A] px-3 text-xs font-bold text-white"
+                >
+                  Apply
+                </button>
+              </div>
+            )}
+
+            {couponMsg && (
+              <p
+                className={`text-[11px] font-semibold ${
+                  couponMsg.ok ? "text-emerald-700" : "text-red-600"
+                }`}
               >
-                Remove
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => applyCoupon(storeConfig.defaultCoupon)}
-                className="min-h-[36px] rounded bg-[#18181B] px-3 font-bold text-white"
-              >
-                Apply
-              </button>
+                {couponMsg.text}
+              </p>
+            )}
+
+            {visibleCoupons.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {visibleCoupons.map((c) => {
+                  const isApplied = appliedCouponObj?.id === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => handleApplyCode(c.code)}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                        isApplied
+                          ? "border-emerald-600 bg-emerald-600 text-white"
+                          : "border-[#0F294A]/20 bg-white text-[#0F294A] hover:border-[#0F294A]"
+                      }`}
+                    >
+                      {c.firstOrderOnly && (
+                        <Sparkles className="h-3 w-3 shrink-0" />
+                      )}
+                      <span>{c.code}</span>
+                      <span className="opacity-80">
+                        •{" "}
+                        {c.discountType === "flat"
+                          ? `${formatInr(c.discountValue)} OFF`
+                          : `${c.discountValue}% OFF`}
+                      </span>
+                      {c.firstOrderOnly && (
+                        <span
+                          className={`rounded px-1 py-0.5 text-[9px] font-extrabold uppercase ${
+                            isApplied
+                              ? "bg-white/20 text-white"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          1st Order
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
 

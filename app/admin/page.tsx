@@ -22,15 +22,17 @@ import {
   ShieldCheck,
   ShoppingCart,
   Sparkles,
+  Tag,
   Trash2,
   X,
   Zap,
 } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
-import { uploadProductImage } from "@/lib/data-service";
+import { normalizeCouponCode, uploadProductImage } from "@/lib/data-service";
 import {
   buildWhatsAppUrl,
+  formatCouponBenefit,
   formatInr,
   slugifyText,
   storeConfig,
@@ -38,6 +40,8 @@ import {
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
   CategoryItem,
+  Coupon,
+  CouponDiscountType,
   OrderStatus,
   Product,
   StoryHighlight,
@@ -50,7 +54,7 @@ const ORDER_STATUSES: OrderStatus[] = [
   "Delivered",
 ];
 
-type AdminTab = "products" | "orders" | "stories" | "categories";
+type AdminTab = "products" | "orders" | "stories" | "categories" | "coupons";
 
 export default function AdminDashboardPage() {
   const {
@@ -60,6 +64,7 @@ export default function AdminDashboardPage() {
     categories,
     products,
     stories,
+    coupons,
     orders,
     upsertProduct,
     removeProduct,
@@ -68,6 +73,9 @@ export default function AdminDashboardPage() {
     upsertStory,
     removeStory,
     restoreDefaultStories,
+    upsertCoupon,
+    deleteCoupon,
+    restoreDefaultCoupons,
     changeOrderStatus,
     changeOrderPaymentStatus,
     syncDefaultCatalog,
@@ -98,8 +106,12 @@ export default function AdminDashboardPage() {
   const [confirmDeleteCatId, setConfirmDeleteCatId] = useState<string | null>(
     null
   );
+  const [confirmDeleteCouponId, setConfirmDeleteCouponId] = useState<
+    string | null
+  >(null);
   const [syncingCatalog, setSyncingCatalog] = useState(false);
   const [restoringStories, setRestoringStories] = useState(false);
+  const [restoringCoupons, setRestoringCoupons] = useState(false);
 
   // Product Drawer State
   const [productEditorOpen, setProductEditorOpen] = useState(false);
@@ -147,6 +159,21 @@ export default function AdminDashboardPage() {
   const [uploadingStoryImage, setUploadingStoryImage] = useState(false);
   const [savingStory, setSavingStory] = useState(false);
   const storyFileRef = useRef<HTMLInputElement | null>(null);
+
+  // Coupon Drawer State
+  const [couponEditorOpen, setCouponEditorOpen] = useState(false);
+  const [editingCouponId, setEditingCouponId] = useState<string | null>(null);
+  const [cpCode, setCpCode] = useState("");
+  const [cpDescription, setCpDescription] = useState("");
+  const [cpDiscountType, setCpDiscountType] =
+    useState<CouponDiscountType>("percent");
+  const [cpDiscountValue, setCpDiscountValue] = useState("15");
+  const [cpMinOrderInr, setCpMinOrderInr] = useState("0");
+  const [cpMaxDiscountInr, setCpMaxDiscountInr] = useState("");
+  const [cpFirstOrderOnly, setCpFirstOrderOnly] = useState(false);
+  const [cpActive, setCpActive] = useState(true);
+  const [savingCoupon, setSavingCoupon] = useState(false);
+  const [couponFormError, setCouponFormError] = useState("");
 
   // Filtered Lists
   const filteredProducts = useMemo(() => {
@@ -504,6 +531,97 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // Coupon Actions
+  const openNewCoupon = (firstUserPreset = false) => {
+    setEditingCouponId(null);
+    setCouponFormError("");
+    if (firstUserPreset) {
+      setCpCode("WELCOME15");
+      setCpDescription(
+        "First-Time Buyer Exclusive — 15% OFF on your first Error Automotive order above ₹999"
+      );
+      setCpDiscountType("percent");
+      setCpDiscountValue("15");
+      setCpMinOrderInr("999");
+      setCpMaxDiscountInr("1500");
+      setCpFirstOrderOnly(true);
+    } else {
+      setCpCode("");
+      setCpDescription("");
+      setCpDiscountType("percent");
+      setCpDiscountValue("10");
+      setCpMinOrderInr("0");
+      setCpMaxDiscountInr("");
+      setCpFirstOrderOnly(false);
+    }
+    setCpActive(true);
+    setCouponEditorOpen(true);
+  };
+
+  const openEditCoupon = (coupon: Coupon) => {
+    setEditingCouponId(coupon.id);
+    setCouponFormError("");
+    setCpCode(coupon.code);
+    setCpDescription(coupon.description);
+    setCpDiscountType(coupon.discountType);
+    setCpDiscountValue(String(coupon.discountValue));
+    setCpMinOrderInr(String(coupon.minOrderInr || 0));
+    setCpMaxDiscountInr(
+      coupon.maxDiscountInr && coupon.maxDiscountInr > 0
+        ? String(coupon.maxDiscountInr)
+        : ""
+    );
+    setCpFirstOrderOnly(Boolean(coupon.firstOrderOnly));
+    setCpActive(coupon.active);
+    setCouponEditorOpen(true);
+  };
+
+  const handleSaveCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCouponFormError("");
+    const code = normalizeCouponCode(cpCode);
+    if (!code || code.length < 3) {
+      setCouponFormError("Coupon code must be at least 3 letters/numbers.");
+      return;
+    }
+    const valNum = Math.round(Number(cpDiscountValue) || 0);
+    if (valNum <= 0) {
+      setCouponFormError("Discount value must be greater than 0.");
+      return;
+    }
+    if (cpDiscountType === "percent" && valNum > 90) {
+      setCouponFormError("Percentage discount cannot exceed 90%.");
+      return;
+    }
+
+    setSavingCoupon(true);
+    try {
+      const maxCapNum = Math.round(Number(cpMaxDiscountInr) || 0);
+      const item: Coupon = {
+        id: editingCouponId || `cpn-${Date.now()}`,
+        code,
+        description:
+          cpDescription.trim() ||
+          `${cpDiscountType === "flat" ? formatInr(valNum) : `${valNum}%`} OFF${cpFirstOrderOnly ? " for First-Time Buyers" : " Storewide"}`,
+        discountType: cpDiscountType,
+        discountValue: valNum,
+        minOrderInr: Math.max(0, Math.round(Number(cpMinOrderInr) || 0)),
+        maxDiscountInr:
+          cpDiscountType === "percent" && maxCapNum > 0 ? maxCapNum : null,
+        firstOrderOnly: cpFirstOrderOnly,
+        active: cpActive,
+      };
+      await upsertCoupon(item);
+      setCouponEditorOpen(false);
+    } catch (err) {
+      setCouponFormError(
+        err instanceof Error ? err.message : "Could not save coupon."
+      );
+    } finally {
+      setSavingCoupon(false);
+    }
+  };
+
   // Live discount calc for Product drawer
   const liveDiscountPct = Math.max(
     0,
@@ -723,7 +841,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Quick Summary Strip */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3.5">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5 sm:gap-3.5">
         <button
           type="button"
           onClick={() => setActiveTab("products")}
@@ -781,6 +899,22 @@ export default function AdminDashboardPage() {
             {categories.length}
           </p>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("coupons")}
+          className="col-span-2 rounded-2xl border border-[#ECEDEF] bg-white p-3.5 text-left transition hover:border-[#0F294A]/30 sm:col-span-1"
+        >
+          <p className="text-[11px] font-bold text-zinc-500 uppercase">
+            Coupons
+          </p>
+          <p className="tabular-nums mt-1 font-display text-2xl font-extrabold text-emerald-700">
+            {coupons.filter((c) => c.active).length}
+            <span className="text-sm font-semibold text-zinc-400">
+              /{coupons.length}
+            </span>
+          </p>
+        </button>
       </div>
 
       {/* Clean Wrapped Tabs + Quick Add Action */}
@@ -792,6 +926,7 @@ export default function AdminDashboardPage() {
               { id: "orders", label: "Orders", icon: ShoppingCart, count: orders.length },
               { id: "stories", label: "Highlights", icon: Sparkles, count: stories.length },
               { id: "categories", label: "Categories", icon: Layers, count: categories.length },
+              { id: "coupons", label: "Coupons", icon: Tag, count: coupons.length },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -845,6 +980,16 @@ export default function AdminDashboardPage() {
           >
             <Plus className="h-4 w-4" />
             <span>Add Category</span>
+          </button>
+        )}
+        {activeTab === "coupons" && (
+          <button
+            type="button"
+            onClick={() => openNewCoupon(false)}
+            className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F294A] px-4 text-xs font-extrabold text-white shadow-xs hover:bg-[#091B33] sm:w-auto"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Coupon</span>
           </button>
         )}
       </div>
@@ -1369,6 +1514,178 @@ export default function AdminDashboardPage() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* TAB 5: COUPON CODES & FIRST-ORDER OFFERS                  */}
+      {/* ========================================================= */}
+      {activeTab === "coupons" && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#ECEDEF] bg-[#F4F5F7] px-4 py-3 text-xs text-zinc-600">
+            <span className="min-w-0 flex-1">
+              Create percentage or flat ₹ promo codes, set minimum bag spend, or restrict a code exclusively to{" "}
+              <strong className="text-[#0F294A]">First-Time Buyers</strong> (verified by account, email &amp; phone).
+            </span>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => openNewCoupon(true)}
+                className="min-h-[36px] shrink-0 rounded-xl bg-amber-100 px-3 text-xs font-bold text-amber-900 hover:bg-amber-200"
+              >
+                + 1st-Order Promo
+              </button>
+              {coupons.length === 0 && (
+                <button
+                  type="button"
+                  disabled={restoringCoupons}
+                  onClick={async () => {
+                    setRestoringCoupons(true);
+                    await restoreDefaultCoupons();
+                    setRestoringCoupons(false);
+                  }}
+                  className="min-h-[36px] shrink-0 rounded-xl bg-white px-3 text-xs font-bold text-[#0F294A] shadow-xs"
+                >
+                  {restoringCoupons ? "Restoring..." : "Restore Starter Coupons"}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {coupons.length === 0 ? (
+            <div className="rounded-2xl border border-[#ECEDEF] bg-white p-10 text-center">
+              <p className="text-sm font-bold text-[#111318]">
+                No Coupon Codes created yet
+              </p>
+              <p className="mt-1 text-xs text-zinc-500">
+                Add a first-order discount or storewide promo code for checkout.
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openNewCoupon(true)}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 text-xs font-bold text-white"
+                >
+                  <Plus className="h-4 w-4" /> Create First-User Coupon
+                </button>
+                <button
+                  type="button"
+                  disabled={restoringCoupons}
+                  onClick={async () => {
+                    setRestoringCoupons(true);
+                    await restoreDefaultCoupons();
+                    setRestoringCoupons(false);
+                  }}
+                  className="inline-flex min-h-[40px] items-center rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-4 text-xs font-bold text-[#111318]"
+                >
+                  Restore Starter Coupons
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {coupons.map((cpn) => (
+                <div
+                  key={cpn.id}
+                  className="flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-[#ECEDEF] bg-white p-3.5"
+                >
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-lg border border-dashed border-[#0F294A]/40 bg-[#F4F7FC] px-2.5 py-0.5 font-mono text-sm font-extrabold tracking-wider text-[#0F294A]">
+                          {cpn.code}
+                        </span>
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                          {formatCouponBenefit(cpn)}
+                        </span>
+                        {cpn.firstOrderOnly && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                            <Sparkles className="h-2.5 w-2.5" />
+                            1st Order Only
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="line-clamp-2 text-xs text-zinc-600">
+                        {cpn.description || "Store promo discount"}
+                      </p>
+
+                      <p className="text-[11px] font-semibold text-zinc-500">
+                        Min Bag:{" "}
+                        <strong className="text-[#111318]">
+                          {cpn.minOrderInr > 0
+                            ? formatInr(cpn.minOrderInr)
+                            : "No Minimum"}
+                        </strong>
+                        {cpn.maxDiscountInr && cpn.maxDiscountInr > 0 && (
+                          <>
+                            {" "}
+                            &bull; Cap:{" "}
+                            <strong className="text-[#111318]">
+                              {formatInr(cpn.maxDiscountInr)}
+                            </strong>
+                          </>
+                        )}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        upsertCoupon({ ...cpn, active: !cpn.active })
+                      }
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                        cpn.active
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-zinc-100 text-zinc-500"
+                      }`}
+                    >
+                      {cpn.active ? (
+                        <Eye className="h-3 w-3" />
+                      ) : (
+                        <EyeOff className="h-3 w-3" />
+                      )}
+                      {cpn.active ? "Live" : "Paused"}
+                    </button>
+                  </div>
+
+                  {/* Clean Wrapped Action Bar (Never clips off mobile edge) */}
+                  <div className="grid grid-cols-2 gap-2 border-t border-[#ECEDEF] pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditCoupon(cpn)}
+                      className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#F4F5F7] px-3 text-xs font-bold text-[#111318] transition hover:bg-zinc-200"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      <span>Edit</span>
+                    </button>
+
+                    {confirmDeleteCouponId === cpn.id ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await deleteCoupon(cpn.id);
+                          setConfirmDeleteCouponId(null);
+                        }}
+                        className="flex min-h-[38px] items-center justify-center rounded-xl bg-red-600 px-3 text-xs font-bold text-white hover:bg-red-700"
+                      >
+                        Confirm Delete
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteCouponId(cpn.id)}
+                        className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-red-50 px-3 text-xs font-bold text-red-700 transition hover:bg-red-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -1951,6 +2268,176 @@ export default function AdminDashboardPage() {
               : editingStoryId
               ? "Save Highlight"
               : "Publish Highlight"}
+          </button>
+        </form>
+      </ResponsiveSheet>
+
+      {/* ========================================================= */}
+      {/* DRAWER: ADD / EDIT COUPON CODE                            */}
+      {/* ========================================================= */}
+      <ResponsiveSheet
+        open={couponEditorOpen}
+        onClose={() => setCouponEditorOpen(false)}
+        title={editingCouponId ? `Edit Coupon (${cpCode})` : "New Promo Coupon"}
+        subtitle="Configure percent or flat ₹ off, minimum spend & first-order rules"
+        desktopMode="drawer"
+      >
+        <form onSubmit={handleSaveCoupon} className="space-y-4">
+          {couponFormError && (
+            <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
+              {couponFormError}
+            </p>
+          )}
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-zinc-700">
+              Coupon Code *
+            </label>
+            <input
+              type="text"
+              required
+              maxLength={24}
+              value={cpCode}
+              onChange={(e) => setCpCode(normalizeCouponCode(e.target.value))}
+              placeholder="e.g. FIRST15 or FLAT250"
+              className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 font-mono text-base font-extrabold tracking-wider uppercase text-[#0F294A] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-700">
+                Discount Type
+              </label>
+              <select
+                value={cpDiscountType}
+                onChange={(e) =>
+                  setCpDiscountType(e.target.value as CouponDiscountType)
+                }
+                className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base font-semibold text-[#111318] focus:border-[#0F294A] focus:outline-none"
+              >
+                <option value="percent">Percentage (% OFF)</option>
+                <option value="flat">Flat Amount (₹ OFF)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-700">
+                {cpDiscountType === "flat"
+                  ? "Flat Discount (₹) *"
+                  : "Percent Off (%) *"}
+              </label>
+              <input
+                type="number"
+                inputMode="numeric"
+                required
+                min={1}
+                max={cpDiscountType === "percent" ? 90 : undefined}
+                value={cpDiscountValue}
+                onChange={(e) => setCpDiscountValue(e.target.value)}
+                className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base font-bold text-[#0F294A] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-700">
+                Min Bag Spend (₹)
+              </label>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={cpMinOrderInr}
+                onChange={(e) => setCpMinOrderInr(e.target.value)}
+                placeholder="0 for no min"
+                className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-700">
+                Max Discount Cap (₹)
+              </label>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                disabled={cpDiscountType === "flat"}
+                value={cpDiscountType === "flat" ? "" : cpMaxDiscountInr}
+                onChange={(e) => setCpMaxDiscountInr(e.target.value)}
+                placeholder={cpDiscountType === "flat" ? "N/A for flat" : "Optional cap"}
+                className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none disabled:opacity-50"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-zinc-700">
+              Customer-Facing Description
+            </label>
+            <textarea
+              rows={2}
+              value={cpDescription}
+              onChange={(e) => setCpDescription(e.target.value)}
+              placeholder="e.g. First-Time Buyer Exclusive — 15% OFF your first order above ₹999"
+              className="w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] p-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setCpFirstOrderOnly(!cpFirstOrderOnly)}
+            className={`flex min-h-[48px] w-full items-center justify-between rounded-xl border px-3.5 text-left text-xs font-bold ${
+              cpFirstOrderOnly
+                ? "border-amber-400 bg-amber-50 text-amber-900"
+                : "border-[#ECEDEF] bg-[#F4F5F7] text-[#111318]"
+            }`}
+          >
+            <div>
+              <p className="flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                <span>First-Time User / 1st Order Only</span>
+              </p>
+              <p className="text-[11px] font-medium opacity-75">
+                Automatically checks past orders by account, Gmail &amp; phone
+              </p>
+            </div>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                cpFirstOrderOnly
+                  ? "bg-amber-600 text-white"
+                  : "bg-zinc-200 text-zinc-600"
+              }`}
+            >
+              {cpFirstOrderOnly ? "1ST ORDER ONLY" : "ALL USERS"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCpActive(!cpActive)}
+            className={`flex min-h-[44px] w-full items-center justify-between rounded-xl border px-3.5 text-xs font-bold ${
+              cpActive
+                ? "border-[#0F294A] bg-[#0F294A] text-white"
+                : "border-[#ECEDEF] bg-[#F4F5F7] text-[#111318]"
+            }`}
+          >
+            <span>Coupon Status on Storefront</span>
+            <span>{cpActive ? "LIVE" : "PAUSED"}</span>
+          </button>
+
+          <button
+            type="submit"
+            disabled={savingCoupon}
+            className="min-h-[48px] w-full rounded-xl bg-[#0F294A] text-sm font-extrabold text-white hover:bg-[#091B33] disabled:opacity-50"
+          >
+            {savingCoupon
+              ? "Saving Coupon..."
+              : editingCouponId
+              ? "Save Coupon Changes"
+              : "Publish Coupon Code"}
           </button>
         </form>
       </ResponsiveSheet>

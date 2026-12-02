@@ -1,4 +1,31 @@
-import { CategoryItem, StoryHighlight } from "./types";
+import { CategoryItem, Coupon, StoryHighlight } from "./types";
+
+export const DEFAULT_COUPONS: Coupon[] = [
+  {
+    id: "cpn-first15",
+    code: "FIRST15",
+    description:
+      "First-Time User Exclusive — 15% OFF your first order above ₹999 (up to ₹1,500 off)",
+    discountType: "percent",
+    discountValue: 15,
+    minOrderInr: 999,
+    maxDiscountInr: 1500,
+    firstOrderOnly: true,
+    active: true,
+  },
+  {
+    id: "cpn-error10",
+    code: "ERROR10",
+    description:
+      "Storewide 10% OFF on body kits, exhausts, ambient LEDs & cockpit mods",
+    discountType: "percent",
+    discountValue: 10,
+    minOrderInr: 0,
+    maxDiscountInr: null,
+    firstOrderOnly: false,
+    active: true,
+  },
+];
 
 export const DEFAULT_STORIES: StoryHighlight[] = [
   {
@@ -179,4 +206,35 @@ export function slugifyText(input: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
+}
+
+export function calculateCouponDiscount(
+  coupon: Coupon | null | undefined,
+  subtotalInr: number
+): number {
+  if (!coupon || !coupon.active || subtotalInr <= 0) return 0;
+  if (coupon.minOrderInr > 0 && subtotalInr < coupon.minOrderInr) return 0;
+
+  if (coupon.discountType === "flat") {
+    return Math.min(subtotalInr, Math.max(0, Math.round(coupon.discountValue)));
+  }
+
+  const rawPercentOff = Math.round((subtotalInr * coupon.discountValue) / 100);
+  const cappedOff =
+    coupon.maxDiscountInr && coupon.maxDiscountInr > 0
+      ? Math.min(rawPercentOff, coupon.maxDiscountInr)
+      : rawPercentOff;
+
+  return Math.min(subtotalInr, Math.max(0, cappedOff));
+}
+
+export function formatCouponBenefit(coupon: Coupon): string {
+  if (coupon.discountType === "flat") {
+    return `Flat ${formatInr(coupon.discountValue)} OFF`;
+  }
+  const capText =
+    coupon.maxDiscountInr && coupon.maxDiscountInr > 0
+      ? ` (up to ${formatInr(coupon.maxDiscountInr)})`
+      : "";
+  return `${coupon.discountValue}% OFF${capText}`;
 }

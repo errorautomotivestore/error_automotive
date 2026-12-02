@@ -1,8 +1,15 @@
 import { SEED_PRODUCTS } from "./seed-products";
-import { DEFAULT_CATEGORIES, DEFAULT_STORIES, storeConfig } from "./store-config";
+import {
+  DEFAULT_CATEGORIES,
+  DEFAULT_COUPONS,
+  DEFAULT_STORIES,
+  storeConfig,
+} from "./store-config";
 import { getSupabaseClient } from "./supabase-client";
 import {
   CategoryItem,
+  Coupon,
+  CouponDiscountType,
   Order,
   OrderStatus,
   PaymentStatus,
@@ -16,6 +23,8 @@ const CATEGORIES_STORAGE_KEY = "error_auto_categories_v1";
 const ORDERS_STORAGE_KEY = "error_auto_orders_v3";
 const STORIES_STORAGE_KEY = "error_auto_stories_v2";
 const STORIES_EMPTY_MARKER = "error_auto_stories_cleared_v1";
+const COUPONS_STORAGE_KEY = "error_auto_coupons_v1";
+const COUPONS_EMPTY_MARKER = "error_auto_coupons_cleared_v1";
 
 function markStoriesCleared(cleared: boolean) {
   if (typeof window === "undefined") return;
@@ -966,5 +975,364 @@ function mapRowToStory(row: DbStoryRow): StoryHighlight {
     sortOrder: row.sort_order ?? 0,
     createdAt: row.created_at,
   };
+}
+
+interface DbCouponRow {
+  id: string;
+  code: string;
+  description: string;
+  discount_type: string;
+  discount_value: number;
+  min_order_inr: number;
+  max_discount_inr: number | null;
+  first_order_only: boolean;
+  active: boolean;
+  created_at: string;
+}
+
+export function normalizeCouponCode(raw: string): string {
+  return raw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+}
+
+function mapRowToCoupon(row: DbCouponRow): Coupon {
+  return {
+    id: row.id,
+    code: normalizeCouponCode(row.code),
+    description: row.description || "",
+    discountType:
+      row.discount_type === "flat" ? ("flat" as CouponDiscountType) : "percent",
+    discountValue: Number(row.discount_value) || 0,
+    minOrderInr: Number(row.min_order_inr) || 0,
+    maxDiscountInr:
+      row.max_discount_inr !== null && row.max_discount_inr !== undefined
+        ? Number(row.max_discount_inr)
+        : null,
+    firstOrderOnly: Boolean(row.first_order_only),
+    active: row.active ?? true,
+    createdAt: row.created_at,
+  };
+}
+
+function markCouponsCleared(cleared: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    if (cleared) {
+      window.localStorage.setItem(COUPONS_EMPTY_MARKER, "1");
+    } else {
+      window.localStorage.removeItem(COUPONS_EMPTY_MARKER);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function readLocalCoupons(): Coupon[] {
+  if (typeof window === "undefined") return DEFAULT_COUPONS;
+  try {
+    if (window.localStorage.getItem(COUPONS_EMPTY_MARKER) === "1") {
+      return [];
+    }
+    const raw = window.localStorage.getItem(COUPONS_STORAGE_KEY);
+    if (!raw) {
+      window.localStorage.setItem(
+        COUPONS_STORAGE_KEY,
+        JSON.stringify(DEFAULT_COUPONS)
+      );
+      return DEFAULT_COUPONS;
+    }
+    const parsed = JSON.parse(raw) as Coupon[];
+    return Array.isArray(parsed) ? parsed : DEFAULT_COUPONS;
+  } catch {
+    return DEFAULT_COUPONS;
+  }
+}
+
+function writeLocalCoupons(coupons: Coupon[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(coupons));
+    markCouponsCleared(coupons.length === 0);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function fetchCoupons(): Promise<Coupon[]> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("coupons")
+      .select("*")
+      .order("first_order_only", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    if (!error && data) {
+      if (data.length > 0) {
+        const mapped = (data as DbCouponRow[]).map(mapRowToCoupon);
+        writeLocalCoupons(mapped);
+        return mapped;
+      }
+      if (
+        typeof window !== "undefined" &&
+        window.localStorage.getItem(COUPONS_EMPTY_MARKER) === "1"
+      ) {
+        return [];
+      }
+    }
+  }
+  return readLocalCoupons();
+}
+
+export async function saveCoupon(coupon: Coupon): Promise<Coupon[]> {
+  const normalizedCode = normalizeCouponCode(coupon.code);
+  if (!normalizedCode) {
+    throw new Error("Coupon code must contain letters or numbers.");
+  }
+
+  const sanitized: Coupon = {
+    ...coupon,
+    code: normalizedCode,
+    discountValue: Math.max(1, Math.round(coupon.discountValue)),
+    minOrderInr: Math.max(0, Math.round(coupon.minOrderInr || 0)),
+    maxDiscountInr:
+      coupon.maxDiscountInr && coupon.maxDiscountInr > 0
+        ? Math.round(coupon.maxDiscountInr)
+        : null,
+  };
+
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    if (!isUuid(sanitized.id) && sanitized.id.startsWith("cpn-")) {
+      const { count } = await supabase
+        .from("coupons")
+        .select("*", { count: "exact", head: true });
+
+      const existingMatch = DEFAULT_COUPONS.find((c) => c.id === sanitized.id);
+      if ((count ?? 0) === 0 && existingMatch) {
+        const seedRows = DEFAULT_COUPONS.map((d) => {
+          const src = d.id === sanitized.id ? sanitized : d;
+          return {
+            code: normalizeCouponCode(src.code),
+            description: src.description,
+            discount_type: src.discountType,
+            discount_value: src.discountValue,
+            min_order_inr: src.minOrderInr,
+            max_discount_inr: src.maxDiscountInr ?? null,
+            first_order_only: src.firstOrderOnly,
+            active: src.active,
+          };
+        });
+        const { data: insertedRows, error: seedErr } = await supabase
+          .from("coupons")
+          .upsert(seedRows, { onConflict: "code" })
+          .select("*");
+        if (seedErr) throw new Error(seedErr.message);
+        const mapped = ((insertedRows || []) as DbCouponRow[]).map(mapRowToCoupon);
+        writeLocalCoupons(mapped);
+        return mapped;
+      }
+    }
+
+    const payload = {
+      ...(isUuid(sanitized.id) ? { id: sanitized.id } : {}),
+      code: sanitized.code,
+      description: sanitized.description,
+      discount_type: sanitized.discountType,
+      discount_value: sanitized.discountValue,
+      min_order_inr: sanitized.minOrderInr,
+      max_discount_inr: sanitized.maxDiscountInr ?? null,
+      first_order_only: sanitized.firstOrderOnly,
+      active: sanitized.active,
+    };
+
+    const { data, error } = isUuid(sanitized.id)
+      ? await supabase
+          .from("coupons")
+          .upsert(payload, { onConflict: "id" })
+          .select("*")
+          .single()
+      : await supabase
+          .from("coupons")
+          .upsert(payload, { onConflict: "code" })
+          .select("*")
+          .single();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    markCouponsCleared(false);
+    const saved = mapRowToCoupon(data as DbCouponRow);
+    const { data: allRows } = await supabase
+      .from("coupons")
+      .select("*")
+      .order("first_order_only", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    const mapped =
+      allRows && allRows.length > 0
+        ? (allRows as DbCouponRow[]).map(mapRowToCoupon)
+        : [saved];
+    writeLocalCoupons(mapped);
+    return mapped;
+  }
+
+  const current = readLocalCoupons();
+  const idx = current.findIndex(
+    (c) => c.id === sanitized.id || normalizeCouponCode(c.code) === normalizedCode
+  );
+  const updated =
+    idx >= 0
+      ? current.map((c, i) => (i === idx ? sanitized : c))
+      : [sanitized, ...current];
+  writeLocalCoupons(updated);
+  return updated;
+}
+
+export async function deleteCouponById(couponId: string): Promise<Coupon[]> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    if (isUuid(couponId)) {
+      const { error } = await supabase.from("coupons").delete().eq("id", couponId);
+      if (error) {
+        throw new Error(error.message);
+      }
+      const { data: remaining } = await supabase
+        .from("coupons")
+        .select("*")
+        .order("first_order_only", { ascending: false })
+        .order("created_at", { ascending: false });
+      const mapped = ((remaining || []) as DbCouponRow[]).map(mapRowToCoupon);
+      writeLocalCoupons(mapped);
+      return mapped;
+    }
+
+    const currentLocal = readLocalCoupons().filter((c) => c.id !== couponId);
+    const { count } = await supabase
+      .from("coupons")
+      .select("*", { count: "exact", head: true });
+
+    if ((count ?? 0) === 0 && currentLocal.length > 0) {
+      const seedRows = currentLocal.map((src) => ({
+        code: normalizeCouponCode(src.code),
+        description: src.description,
+        discount_type: src.discountType,
+        discount_value: src.discountValue,
+        min_order_inr: src.minOrderInr,
+        max_discount_inr: src.maxDiscountInr ?? null,
+        first_order_only: src.firstOrderOnly,
+        active: src.active,
+      }));
+      const { data: insertedRows, error } = await supabase
+        .from("coupons")
+        .upsert(seedRows, { onConflict: "code" })
+        .select("*");
+      if (error) throw new Error(error.message);
+      const mapped = ((insertedRows || []) as DbCouponRow[]).map(mapRowToCoupon);
+      writeLocalCoupons(mapped);
+      return mapped;
+    }
+  }
+
+  const current = readLocalCoupons();
+  const updated = current.filter((c) => c.id !== couponId);
+  writeLocalCoupons(updated);
+  return updated;
+}
+
+export async function syncDefaultCouponsToDb(): Promise<Coupon[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    writeLocalCoupons(DEFAULT_COUPONS);
+    return DEFAULT_COUPONS;
+  }
+
+  const payload = DEFAULT_COUPONS.map((c) => ({
+    code: normalizeCouponCode(c.code),
+    description: c.description,
+    discount_type: c.discountType,
+    discount_value: c.discountValue,
+    min_order_inr: c.minOrderInr,
+    max_discount_inr: c.maxDiscountInr ?? null,
+    first_order_only: c.firstOrderOnly,
+    active: c.active,
+  }));
+
+  const { data, error } = await supabase
+    .from("coupons")
+    .upsert(payload, { onConflict: "code" })
+    .select("*");
+  if (error) {
+    throw new Error(`Coupon sync failed: ${error.message}`);
+  }
+  const mapped = ((data || []) as DbCouponRow[]).map(mapRowToCoupon);
+  writeLocalCoupons(mapped);
+  return mapped;
+}
+
+function normalizePhoneTail10(phone?: string | null): string {
+  const digits = (phone || "").replace(/[^\d]/g, "");
+  return digits.length >= 10 ? digits.slice(-10) : digits;
+}
+
+export function isFirstTimeCustomerLocally(
+  orders: Order[],
+  isSignedIn: boolean,
+  email?: string,
+  phone?: string
+): boolean {
+  if (isSignedIn) {
+    return orders.length === 0;
+  }
+  const normEmail = (email || "").trim().toLowerCase();
+  const normPhone = normalizePhoneTail10(phone);
+
+  if (!normEmail && !normPhone) {
+    return orders.length === 0;
+  }
+
+  const matched = orders.some((o) => {
+    const emailMatch =
+      Boolean(normEmail) &&
+      Boolean(o.email) &&
+      o.email!.trim().toLowerCase() === normEmail;
+    const phoneMatch =
+      normPhone.length === 10 &&
+      normalizePhoneTail10(o.phone) === normPhone;
+    return emailMatch || phoneMatch;
+  });
+
+  return !matched;
+}
+
+export async function checkFirstOrderEligibility(
+  email?: string,
+  phone?: string,
+  localOrders: Order[] = [],
+  isSignedIn = false
+): Promise<{ eligible: boolean; reason?: string }> {
+  if (!isFirstTimeCustomerLocally(localOrders, isSignedIn, email, phone)) {
+    return {
+      eligible: false,
+      reason: "This coupon is valid only for a customer's very first order.",
+    };
+  }
+
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data, error } = await supabase.rpc("is_first_time_buyer", {
+      p_email: (email || "").trim().toLowerCase(),
+      p_phone: normalizePhoneTail10(phone),
+    });
+    if (!error && typeof data === "boolean" && !data) {
+      return {
+        eligible: false,
+        reason:
+          "A previous order was found for this account, email, or WhatsApp number.",
+      };
+    }
+  }
+
+  return { eligible: true };
 }
 

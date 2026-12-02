@@ -115,3 +115,18 @@ export interface StoryHighlight {
   sortOrder: number;
   createdAt?: string;
 }
+
+export type CouponDiscountType = "percent" | "flat";
+
+export interface Coupon {
+  id: string;
+  code: string;
+  description: string;
+  discountType: CouponDiscountType;
+  discountValue: number;
+  minOrderInr: number;
+  maxDiscountInr?: number | null;
+  firstOrderOnly: boolean;
+  active: boolean;
+  createdAt?: string;
+}
