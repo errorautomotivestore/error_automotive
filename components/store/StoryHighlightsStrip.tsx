@@ -2,8 +2,16 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronLeft, ChevronRight, Sparkles, X } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Instagram,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
+import { storeConfig } from "@/lib/store-config";
 
 export function StoryHighlightsStrip() {
   const { stories } = useStore();
@@ -46,16 +54,32 @@ export function StoryHighlightsStrip() {
     };
   }, [openIndex, goNext, goPrev]);
 
-  if (activeStories.length === 0) return null;
-
   const currentStory =
     openIndex !== null ? activeStories[openIndex] || null : null;
 
   return (
     <>
       {/* Horizontal Offer Status Highlights Strip */}
-      <section aria-label="Offers and Status Highlights">
+      <section aria-label="Instagram and Offer Status Highlights">
         <div className="flex gap-3.5 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-none sm:gap-5">
+          {/* Option 4: Fixed First Circle — Instagram Story Ring */}
+          <a
+            href={storeConfig.instagramUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Follow ${storeConfig.instagramHandle} on Instagram`}
+            className="group flex w-[68px] shrink-0 snap-start flex-col items-center gap-1.5 text-center sm:w-[78px]"
+          >
+            <div className="relative h-14 w-14 rounded-full bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] p-[2.5px] transition group-hover:scale-105 sm:h-16 sm:w-16">
+              <div className="flex h-full w-full items-center justify-center rounded-full border-2 border-white bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white">
+                <Instagram className="h-6 w-6 sm:h-7 sm:w-7" />
+              </div>
+            </div>
+            <span className="w-full truncate text-[11px] font-bold text-[#DD2A7B] transition group-hover:text-[#8134AF] sm:text-xs">
+              @error_auto
+            </span>
+          </a>
+
           {activeStories.map((story, idx) => (
             <button
               key={story.id}
