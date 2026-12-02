@@ -1118,23 +1118,31 @@ export default function AdminDashboardPage() {
                           </a>
                         </div>
 
-                        <select
-                          aria-label={`Order status for ${order.orderNumber}`}
-                          value={order.status}
-                          onChange={(e) =>
-                            changeOrderStatus(
-                              order.id,
-                              e.target.value as OrderStatus
-                            )
-                          }
-                          className="min-h-[40px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base font-bold text-[#111318] focus:border-[#0F294A] focus:outline-none sm:w-48"
-                        >
-                          {ORDER_STATUSES.map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
-                          ))}
-                        </select>
+                        {/* 1-Tap Mobile-Friendly Order Status Stepper (replaces native OS dropdown) */}
+                        <div className="w-full space-y-1.5 sm:w-auto sm:text-right">
+                          <span className="block text-[10px] font-bold tracking-wider text-zinc-400 uppercase">
+                            Fulfillment Status
+                          </span>
+                          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                            {ORDER_STATUSES.map((st) => {
+                              const active = order.status === st;
+                              return (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  onClick={() => changeOrderStatus(order.id, st)}
+                                  className={`min-h-[36px] rounded-xl px-2.5 text-[11px] font-bold transition ${
+                                    active
+                                      ? "bg-[#0F294A] text-white shadow-xs"
+                                      : "border border-[#ECEDEF] bg-[#F4F5F7] text-zinc-600 hover:bg-zinc-200"
+                                  }`}
+                                >
+                                  {st}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>

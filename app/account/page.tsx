@@ -625,12 +625,12 @@ export default function AccountPage() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left Column: Shipping Profile + Change Password */}
-        <div className="space-y-5 lg:col-span-5">
+        <div className="min-w-0 space-y-5 lg:col-span-5">
           <form
             onSubmit={handleSaveProfile}
-            className="space-y-3 rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-5"
+            className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-5"
           >
           <h2 className="font-display text-base font-extrabold text-[#111318]">
             Saved Shipping Details
@@ -678,8 +678,8 @@ export default function AccountPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-semibold text-zinc-700">
                 City
               </label>
@@ -687,10 +687,10 @@ export default function AccountPage() {
                 type="text"
                 value={editCity}
                 onChange={(e) => setEditCity(e.target.value)}
-                className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                className="min-h-[42px] w-full min-w-0 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-semibold text-zinc-700">
                 PIN Code
               </label>
@@ -701,19 +701,19 @@ export default function AccountPage() {
                 onChange={(e) =>
                   setEditPincode(e.target.value.replace(/\D/g, ""))
                 }
-                className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                className="min-h-[42px] w-full min-w-0 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
 
-          <div>
+          <div className="min-w-0">
             <label className="mb-1 block text-xs font-semibold text-zinc-700">
               State
             </label>
             <select
               value={editState}
               onChange={(e) => setEditState(e.target.value)}
-              className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+              className="min-h-[42px] w-full max-w-full min-w-0 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
             >
               {INDIAN_STATES.map((st) => (
                 <option key={st} value={st}>
@@ -800,7 +800,7 @@ export default function AccountPage() {
       </div>
 
         {/* My Orders History */}
-        <section className="space-y-3 lg:col-span-7">
+        <section className="min-w-0 space-y-3 lg:col-span-7">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 font-display text-base font-extrabold text-[#111318]">
               <Package className="h-4 w-4 text-[#0F294A]" />

@@ -157,12 +157,12 @@ export function CatalogBrowser({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <select
             aria-label="Sort products"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
-            className="min-h-[40px] rounded-full border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-base font-medium text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+            className="min-h-[40px] min-w-0 flex-1 rounded-full border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-base font-medium text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none sm:flex-none"
           >
             <option value="featured">Sort: Featured</option>
             <option value="price-asc">Price: Low to High</option>

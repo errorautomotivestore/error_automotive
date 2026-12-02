@@ -534,19 +534,19 @@ export default function CheckoutPage() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Shipping + Prepaid Payment */}
         <form
           onSubmit={handleSubmitOrder}
-          className="space-y-5 lg:col-span-7"
+          className="min-w-0 space-y-5 lg:col-span-7"
         >
-          <div className="space-y-4 rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-6">
+          <div className="min-w-0 space-y-4 overflow-hidden rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-6">
             <h1 className="font-display text-lg font-extrabold text-[#111318] sm:text-xl">
               Shipping &amp; Account Details
             </h1>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-semibold text-zinc-700">
                   Full Name *
                 </label>
@@ -556,11 +556,11 @@ export default function CheckoutPage() {
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="e.g. Rohan Sharma"
-                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                  className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
                 />
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-semibold text-zinc-700">
                   WhatsApp Mobile (10 digits) *
                 </label>
@@ -571,14 +571,14 @@ export default function CheckoutPage() {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
                   placeholder="e.g. 9820112233"
-                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                  className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-semibold text-zinc-700">
-                Gmail / Email Address (for Verified Account &amp; Order Tracking) *
+                Gmail / Email Address (Order Tracking) *
               </label>
               <input
                 type="email"
@@ -586,11 +586,11 @@ export default function CheckoutPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@gmail.com"
-                className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-semibold text-zinc-700">
                 House / Street Address &amp; Landmark *
               </label>
@@ -600,12 +600,12 @@ export default function CheckoutPage() {
                 value={addressLine}
                 onChange={(e) => setAddressLine(e.target.value)}
                 placeholder="Flat / House No., Building, Road, Landmark"
-                className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
               />
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-semibold text-zinc-700">
                   City *
                 </label>
@@ -615,18 +615,18 @@ export default function CheckoutPage() {
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   placeholder="e.g. Mumbai"
-                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                  className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
                 />
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-semibold text-zinc-700">
                   State *
                 </label>
                 <select
                   value={stateName}
                   onChange={(e) => setStateName(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                  className="min-h-[44px] w-full max-w-full min-w-0 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
                 >
                   {INDIAN_STATES.map((st) => (
                     <option key={st} value={st}>
@@ -636,7 +636,7 @@ export default function CheckoutPage() {
                 </select>
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-semibold text-zinc-700">
                   6-Digit PIN Code *
                 </label>
@@ -649,14 +649,14 @@ export default function CheckoutPage() {
                     setPincode(e.target.value.replace(/\D/g, ""))
                   }
                   placeholder="e.g. 400053"
-                  className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                  className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] placeholder:text-zinc-400 focus:border-[#0F294A] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
           </div>
 
           {/* Payment Method: WhatsApp Prepaid Chat (No COD) */}
-          <div className="space-y-4 rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-6">
+          <div className="min-w-0 space-y-4 overflow-hidden rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-6">
             <div>
               <h2 className="font-display text-lg font-extrabold text-[#111318] sm:text-xl">
                 Payment Mode (Prepaid Only)
@@ -666,7 +666,7 @@ export default function CheckoutPage() {
               </p>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => setPaymentMethod("WHATSAPP_UPI")}
@@ -761,8 +761,8 @@ export default function CheckoutPage() {
         </form>
 
         {/* Right: Order Summary & Coupon */}
-        <aside className="space-y-4 lg:col-span-5">
-          <div className="space-y-4 rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-5">
+        <aside className="min-w-0 space-y-4 lg:col-span-5">
+          <div className="min-w-0 space-y-4 overflow-hidden rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-5">
             <h2 className="font-display text-base font-extrabold text-[#111318] sm:text-lg">
               Order Summary ({cart.reduce((s, i) => s + i.qty, 0)} items)
             </h2>
@@ -771,7 +771,7 @@ export default function CheckoutPage() {
               {cart.map((item) => (
                 <div
                   key={item.key}
-                  className="flex items-center gap-3 rounded-xl bg-[#F4F5F7] p-2.5"
+                  className="flex min-w-0 items-center gap-3 rounded-xl bg-[#F4F5F7] p-2.5"
                 >
                   <img
                     src={item.image}
@@ -782,11 +782,11 @@ export default function CheckoutPage() {
                     <p className="truncate text-xs font-bold text-[#111318]">
                       {item.name}
                     </p>
-                    <p className="text-[11px] text-zinc-500">
+                    <p className="truncate text-[11px] text-zinc-500">
                       {item.variantLabel} • Qty {item.qty}
                     </p>
                   </div>
-                  <span className="tabular-nums text-xs font-extrabold text-[#111318]">
+                  <span className="tabular-nums shrink-0 text-xs font-extrabold text-[#111318]">
                     {formatInr(item.priceInr * item.qty)}
                   </span>
                 </div>
@@ -798,13 +798,13 @@ export default function CheckoutPage() {
               <label className="flex items-center gap-1.5 text-xs font-bold text-[#0F294A]">
                 <Tag className="h-3.5 w-3.5" /> Promo Coupon
               </label>
-              <div className="flex gap-2">
+              <div className="flex min-w-0 gap-2">
                 <input
                   type="text"
                   value={couponInput}
                   onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                   placeholder={storeConfig.defaultCoupon}
-                  className="min-h-[42px] flex-1 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base font-bold uppercase text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+                  className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base font-bold uppercase text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
                 />
                 {appliedCoupon ? (
                   <button

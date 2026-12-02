@@ -168,7 +168,7 @@ export default function ProductDetailPage({
         </span>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-12 lg:gap-10">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
         {/* Left: Swipeable Multi-Image Gallery */}
         <div className="min-w-0 space-y-3 lg:col-span-6">
           <div className="relative overflow-hidden rounded-2xl bg-[#F4F5F7]">
