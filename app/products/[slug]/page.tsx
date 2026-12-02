@@ -153,12 +153,20 @@ export default function ProductDetailPage({
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-3 pt-4 pb-28 sm:px-6 sm:pt-6 md:pb-12">
-      {/* Breadcrumb: Home / [Category] / [Product Name] */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <div className="mx-auto max-w-7xl px-3 pt-3 pb-24 sm:px-6 sm:pt-6 md:pb-12">
+      {/* Compact Back Navigation + SKU */}
+      <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
+        <Link
+          href={`/products?category=${product.categorySlug}`}
+          className="inline-flex min-h-[34px] items-center gap-1.5 text-xs font-bold text-[#0F294A] hover:underline md:hidden"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Back to {product.category}</span>
+        </Link>
+
         <nav
           aria-label="Breadcrumb"
-          className="flex min-w-0 items-center gap-1.5 text-xs text-zinc-500"
+          className="hidden min-w-0 items-center gap-1.5 text-xs text-zinc-500 md:flex"
         >
           <Link href="/" className="shrink-0 hover:text-[#18181B]">
             Home
@@ -176,14 +184,14 @@ export default function ProductDetailPage({
           </span>
         </nav>
 
-        <span className="tabular-nums text-xs font-semibold text-zinc-500">
+        <span className="tabular-nums shrink-0 rounded-md border border-[#ECEDEF] bg-white px-2 py-0.5 text-[11px] font-semibold text-zinc-500">
           SKU: {product.sku}
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
-        {/* Left: Swipeable Multi-Image Gallery */}
-        <div className="min-w-0 space-y-3 lg:col-span-6">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-10">
+        {/* Left: Swipeable Multi-Image Gallery + Mini Thumbs Row */}
+        <div className="min-w-0 space-y-2.5 lg:col-span-6">
           <div className="relative overflow-hidden rounded-2xl bg-[#F4F5F7]">
             <div
               ref={galleryRef}
@@ -193,7 +201,7 @@ export default function ProductDetailPage({
               {product.images.map((img, idx) => (
                 <div
                   key={`${img}-${idx}`}
-                  className="aspect-[4/3] w-full shrink-0 snap-center bg-[#111419]"
+                  className="aspect-[16/11] w-full shrink-0 snap-center bg-[#111419] sm:aspect-[4/3]"
                 >
                   <img
                     src={img}
@@ -205,58 +213,90 @@ export default function ProductDetailPage({
             </div>
 
             {discountPct > 0 && (
-              <span className="tabular-nums absolute top-3 left-3 rounded-sm bg-[#0F294A] px-2.5 py-1 text-xs font-bold text-white">
+              <span className="tabular-nums absolute top-3 left-3 rounded-lg bg-[#0F294A] px-2.5 py-1 text-xs font-bold text-white shadow-xs">
                 -{discountPct}%
               </span>
             )}
 
+            <span className="tabular-nums absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-extrabold text-[#111318] shadow-xs md:hidden">
+              <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+              {product.rating.toFixed(1)}
+            </span>
+
             {product.images.length > 1 && (
-              <div className="absolute right-0 bottom-3 left-0 flex justify-center gap-1.5">
-                {product.images.map((_, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    aria-label={`View image ${idx + 1}`}
-                    onClick={() => scrollToSlide(idx)}
-                    className={`h-2 rounded-full transition-all ${
-                      activeSlide === idx
-                        ? "w-6 bg-[#0F294A]"
-                        : "w-2 bg-white/50"
-                    }`}
-                  />
-                ))}
-              </div>
+              <>
+                <div className="absolute right-0 bottom-3 left-0 flex justify-center gap-1.5">
+                  {product.images.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      aria-label={`View image ${idx + 1}`}
+                      onClick={() => scrollToSlide(idx)}
+                      className={`h-2 rounded-full transition-all ${
+                        activeSlide === idx
+                          ? "w-6 bg-white"
+                          : "w-2 bg-white/45"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span className="tabular-nums absolute right-3 bottom-2.5 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-bold text-white">
+                  {activeSlide + 1} / {product.images.length}
+                </span>
+              </>
             )}
           </div>
 
-          {product.images.length > 1 && (
-            <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none">
-              {product.images.map((img, idx) => (
-                <button
-                  key={`${img.slice(0, 24)}-thumb-${idx}`}
-                  type="button"
-                  onClick={() => scrollToSlide(idx)}
-                  className={`h-16 w-20 shrink-0 overflow-hidden rounded border bg-[#111419] transition ${
-                    activeSlide === idx
-                      ? "border-[#0F294A] ring-1 ring-[#0F294A]"
-                      : "border-[#E4E4E7] opacity-75 hover:opacity-100"
-                  }`}
-                >
-                  <img
-                    src={img}
-                    alt={`${product.name} thumbnail ${idx + 1}`}
-                    className="h-full w-full object-cover"
-                  />
-                </button>
-              ))}
+          {/* Option 2: Mini Thumbs Beside Live Stock Pill on Mobile, Full Thumbs on Desktop */}
+          <div className="flex items-center justify-between gap-3">
+            {product.images.length > 1 ? (
+              <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-none">
+                {product.images.map((img, idx) => (
+                  <button
+                    key={`${img.slice(0, 24)}-thumb-${idx}`}
+                    type="button"
+                    onClick={() => scrollToSlide(idx)}
+                    className={`h-11 w-11 shrink-0 overflow-hidden rounded-lg border bg-[#111419] transition md:h-16 md:w-20 md:rounded ${
+                      activeSlide === idx
+                        ? "border-[#0F294A] ring-1.5 ring-[#0F294A]"
+                        : "border-[#E4E4E7] opacity-75 hover:opacity-100"
+                    }`}
+                  >
+                    <img
+                      src={img}
+                      alt={`${product.name} thumbnail ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div />
+            )}
+
+            {/* Mobile Stock Status Pill Right Beside Mini Thumbs */}
+            <div className="shrink-0 md:hidden">
+              {isOutOfStock ? (
+                <span className="rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-extrabold text-red-700">
+                  Out of Stock
+                </span>
+              ) : availableStock <= 5 ? (
+                <span className="tabular-nums rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-900">
+                  Only {availableStock} Left
+                </span>
+              ) : (
+                <span className="tabular-nums rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700">
+                  In Stock ({availableStock})
+                </span>
+              )}
             </div>
-          )}
+          </div>
         </div>
 
-        {/* Right: Product Info, Variants, Pincode Checker, Unboxing Callout */}
-        <div className="min-w-0 space-y-5 lg:col-span-6">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
+        {/* Right: Product Info, Price, Variants, WhatsApp Fitment, Pincode Checker */}
+        <div className="min-w-0 space-y-4 lg:col-span-6 lg:space-y-5">
+          <div className="space-y-1.5 sm:space-y-2">
+            <div className="hidden flex-wrap items-center gap-2 md:flex">
               <Link
                 href={`/products?category=${product.categorySlug}`}
                 className="rounded border border-[#E4E4E7] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#18181B] hover:border-[#0F294A] hover:text-[#0F294A]"
@@ -272,38 +312,51 @@ export default function ProductDetailPage({
               )}
             </div>
 
-            <h1 className="font-display text-2xl font-extrabold leading-tight text-[#18181B] sm:text-3xl">
+            {product.isFlashDeal && (
+              <div className="md:hidden">
+                <FlashCountdown endsAt={product.flashDealEndsAt} />
+              </div>
+            )}
+
+            <h1 className="font-display text-xl leading-snug font-extrabold text-[#18181B] sm:text-3xl sm:leading-tight">
               {product.name}
             </h1>
 
-            <p className="text-sm leading-relaxed text-zinc-600">
+            {/* Compact Price Row Immediately Above the Fold */}
+            <div className="flex flex-wrap items-baseline gap-2.5 rounded-xl border border-[#E4E4E7] bg-white px-3.5 py-2.5 sm:rounded-md sm:p-4">
+              <span className="tabular-nums font-display text-2xl font-extrabold text-[#18181B] sm:text-3xl">
+                {formatInr(finalPrice)}
+              </span>
+              {finalMrp > finalPrice && (
+                <span className="tabular-nums text-sm text-zinc-400 line-through sm:text-base">
+                  {formatInr(finalMrp)}
+                </span>
+              )}
+              {finalMrp > finalPrice && (
+                <span className="tabular-nums text-xs font-extrabold text-emerald-700">
+                  Save {formatInr(finalMrp - finalPrice)}
+                </span>
+              )}
+              <div className="ml-auto hidden md:block">
+                {isOutOfStock ? (
+                  <span className="rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700">
+                    Out of Stock
+                  </span>
+                ) : availableStock <= 5 ? (
+                  <span className="tabular-nums rounded border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900">
+                    Only {availableStock} Left • 24H Dispatch
+                  </span>
+                ) : (
+                  <span className="tabular-nums rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                    In Stock ({availableStock}) • 24H Dispatch
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <p className="text-xs leading-relaxed text-zinc-600 sm:text-sm">
               {product.description}
             </p>
-          </div>
-
-          {/* Price Block */}
-          <div className="flex flex-wrap items-baseline gap-3 rounded-md border border-[#E4E4E7] bg-white p-4">
-            <span className="tabular-nums font-display text-3xl font-extrabold text-[#18181B]">
-              {formatInr(finalPrice)}
-            </span>
-            {finalMrp > finalPrice && (
-              <span className="tabular-nums text-base text-zinc-400 line-through">
-                {formatInr(finalMrp)}
-              </span>
-            )}
-            {isOutOfStock ? (
-              <span className="ml-auto rounded border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700">
-                Out of Stock
-              </span>
-            ) : availableStock <= 5 ? (
-              <span className="tabular-nums ml-auto rounded border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900">
-                Only {availableStock} Left • 24H Dispatch
-              </span>
-            ) : (
-              <span className="tabular-nums ml-auto rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                In Stock ({availableStock}) • 24H Dispatch
-              </span>
-            )}
           </div>
 
           {/* Variant Pills (Option 4 Flat D2C) */}
@@ -374,6 +427,20 @@ export default function ProductDetailPage({
               <span>Ask on WhatsApp</span>
             </a>
           </div>
+
+          {/* Mobile Inline WhatsApp Fitment Inquiry Card (replaces duplicate bottom Chat button) */}
+          <a
+            href={waInquiryUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-900 md:hidden"
+          >
+            <span className="flex items-center gap-2">
+              <MessageCircle className="h-4 w-4 shrink-0 text-emerald-700" />
+              <span>Have a car fitment question?</span>
+            </span>
+            <span className="shrink-0 underline">Ask on WhatsApp →</span>
+          </a>
 
           {/* 6-Digit Pincode Delivery ETA Checker */}
           <div className="rounded-md border border-[#E4E4E7] bg-white p-4">
@@ -456,36 +523,48 @@ export default function ProductDetailPage({
         </div>
       </div>
 
-      {/* Sticky Mobile Bottom Action Bar */}
-      <div className="fixed right-0 bottom-[calc(55px+env(safe-area-inset-bottom))] left-0 z-30 border-t border-[#ECEDEF] bg-white/95 px-3 py-2 backdrop-blur-md md:hidden">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={isOutOfStock || atMaxStock}
-            onClick={() => addToCart(product, activeVariant?.label, finalPrice)}
-            className="flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-xs font-bold text-[#111318] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isOutOfStock ? "Sold Out" : atMaxStock ? "Max Added" : "+ Bag"}
-          </button>
+      {/* Single Clean Mobile Sticky Dock (Option 2: Live Price Left + Bag & Checkout Right) */}
+      <div className="fixed right-0 bottom-0 left-0 z-40 border-t border-[#ECEDEF] bg-white/95 px-3 pt-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] backdrop-blur-md md:hidden">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="min-w-0 leading-tight">
+            <div className="flex items-baseline gap-1.5">
+              <span className="tabular-nums font-display text-lg font-extrabold text-[#111318]">
+                {formatInr(finalPrice)}
+              </span>
+              {finalMrp > finalPrice && (
+                <span className="tabular-nums text-[11px] text-zinc-400 line-through">
+                  {formatInr(finalMrp)}
+                </span>
+              )}
+            </div>
+            <p className="truncate text-[10px] font-semibold text-zinc-500">
+              {isOutOfStock
+                ? "Currently out of stock"
+                : inCartQty > 0
+                ? `${inCartQty} in bag • 24H dispatch`
+                : "Prepaid UPI • 24H dispatch"}
+            </p>
+          </div>
 
-          <a
-            href={waInquiryUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-bold text-emerald-800"
-          >
-            <MessageCircle className="h-4 w-4 shrink-0" />
-            <span>Chat</span>
-          </a>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              disabled={isOutOfStock || atMaxStock}
+              onClick={() => addToCart(product, activeVariant?.label, finalPrice)}
+              className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#18181B] bg-white px-3.5 text-xs font-extrabold text-[#111318] transition active:scale-95 disabled:cursor-not-allowed disabled:border-zinc-300 disabled:text-zinc-400"
+            >
+              {isOutOfStock ? "Sold Out" : atMaxStock ? "Max Added" : "+ Bag"}
+            </button>
 
-          <button
-            type="button"
-            disabled={isOutOfStock}
-            onClick={handleBuyNow}
-            className="flex min-h-[44px] flex-[1.4] items-center justify-center rounded-xl bg-[#0F294A] px-3 text-xs font-extrabold text-white hover:bg-[#091B33] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
-          >
-            {isOutOfStock ? "Out of Stock" : "Buy (WhatsApp)"}
-          </button>
+            <button
+              type="button"
+              disabled={isOutOfStock}
+              onClick={handleBuyNow}
+              className="flex min-h-[44px] items-center justify-center rounded-xl bg-[#0F294A] px-4 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#091B33] active:scale-95 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
+            >
+              {isOutOfStock ? "Unavailable" : "Checkout"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

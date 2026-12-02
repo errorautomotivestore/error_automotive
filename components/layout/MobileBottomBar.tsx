@@ -17,6 +17,12 @@ export function MobileBottomBar() {
 
   const isShopActive =
     pathname.startsWith("/products") || pathname.startsWith("/category");
+  const isProductDetailPage =
+    pathname.startsWith("/products/") && pathname !== "/products";
+
+  if (isProductDetailPage) {
+    return null;
+  }
 
   return (
     <nav
