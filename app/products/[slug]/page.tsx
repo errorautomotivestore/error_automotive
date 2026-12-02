@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   ChevronRight,
   MapPin,
-  MessageCircle,
   PackageCheck,
   ShieldAlert,
   Star,
@@ -17,7 +16,6 @@ import {
 import { useStore } from "@/components/providers/StoreProvider";
 import { FlashCountdown } from "@/components/store/FlashCountdown";
 import {
-  buildWhatsAppUrl,
   formatInr,
   getProductAvailableStock,
 } from "@/lib/store-config";
@@ -111,10 +109,6 @@ export default function ProductDetailPage({
   const pincodeResult = checkedPincode
     ? evaluatePincodeEta(checkedPincode)
     : null;
-
-  const waInquiryUrl = buildWhatsAppUrl(
-    `Hi ERROR AUTOMOTIVE, I want to know more about ${product.name} (Category: ${product.category}).`
-  );
 
   const scrollToSlide = (idx: number) => {
     setActiveSlide(idx);
@@ -393,54 +387,30 @@ export default function ProductDetailPage({
             </div>
           )}
 
-          {/* Desktop Action Buttons (Option 4 Flat Solid D2C) */}
-          <div className="hidden gap-2.5 md:flex">
+          {/* Action Buttons (Mobile + Desktop): Add to Cart & Buy Now */}
+          <div className="flex gap-2.5">
             <button
               type="button"
               disabled={isOutOfStock || atMaxStock}
               onClick={() => addToCart(product, activeVariant?.label, finalPrice)}
-              className="flex min-h-[48px] flex-1 items-center justify-center rounded border border-[#18181B] bg-white px-5 text-xs font-bold text-[#18181B] transition hover:bg-[#18181B] hover:text-white disabled:cursor-not-allowed disabled:border-zinc-300 disabled:bg-zinc-100 disabled:text-zinc-400"
+              className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl border border-[#18181B] bg-white px-4 text-xs font-extrabold text-[#18181B] transition hover:bg-[#18181B] hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:border-zinc-300 disabled:bg-zinc-100 disabled:text-zinc-400 sm:rounded sm:px-5"
             >
               {isOutOfStock
                 ? "Out of Stock"
                 : atMaxStock
-                ? `Max ${availableStock} in Bag`
-                : "Add to cart"}
+                ? `Max ${availableStock} in Cart`
+                : "Add to Cart"}
             </button>
 
             <button
               type="button"
               disabled={isOutOfStock}
               onClick={handleBuyNow}
-              className="flex min-h-[48px] flex-1 items-center justify-center rounded bg-[#0F294A] px-5 text-xs font-bold text-white transition hover:bg-[#091B33] disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
+              className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl bg-[#0F294A] px-4 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#091B33] active:scale-95 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500 sm:rounded sm:px-5"
             >
-              {isOutOfStock ? "Sold Out" : "Buy now (WhatsApp UPI)"}
+              {isOutOfStock ? "Sold Out" : "Buy Now"}
             </button>
-
-            <a
-              href={waInquiryUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex min-h-[48px] items-center justify-center gap-2 rounded border border-emerald-300 bg-emerald-50 px-4 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100"
-            >
-              <MessageCircle className="h-4 w-4" />
-              <span>Ask on WhatsApp</span>
-            </a>
           </div>
-
-          {/* Mobile Inline WhatsApp Fitment Inquiry Card (replaces duplicate bottom Chat button) */}
-          <a
-            href={waInquiryUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-900 md:hidden"
-          >
-            <span className="flex items-center gap-2">
-              <MessageCircle className="h-4 w-4 shrink-0 text-emerald-700" />
-              <span>Have a car fitment question?</span>
-            </span>
-            <span className="shrink-0 underline">Ask on WhatsApp →</span>
-          </a>
 
           {/* 6-Digit Pincode Delivery ETA Checker */}
           <div className="rounded-md border border-[#E4E4E7] bg-white p-4">
@@ -519,51 +489,6 @@ export default function ProductDetailPage({
                 </div>
               ))}
             </dl>
-          </div>
-        </div>
-      </div>
-
-      {/* Single Clean Mobile Sticky Dock (Option 2: Live Price Left + Bag & Checkout Right) */}
-      <div className="fixed right-0 bottom-0 left-0 z-40 border-t border-[#ECEDEF] bg-white/95 px-3 pt-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] backdrop-blur-md md:hidden">
-        <div className="flex items-center justify-between gap-2.5">
-          <div className="min-w-0 leading-tight">
-            <div className="flex items-baseline gap-1.5">
-              <span className="tabular-nums font-display text-lg font-extrabold text-[#111318]">
-                {formatInr(finalPrice)}
-              </span>
-              {finalMrp > finalPrice && (
-                <span className="tabular-nums text-[11px] text-zinc-400 line-through">
-                  {formatInr(finalMrp)}
-                </span>
-              )}
-            </div>
-            <p className="truncate text-[10px] font-semibold text-zinc-500">
-              {isOutOfStock
-                ? "Currently out of stock"
-                : inCartQty > 0
-                ? `${inCartQty} in bag • 24H dispatch`
-                : "Prepaid UPI • 24H dispatch"}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              disabled={isOutOfStock || atMaxStock}
-              onClick={() => addToCart(product, activeVariant?.label, finalPrice)}
-              className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#18181B] bg-white px-3.5 text-xs font-extrabold text-[#111318] transition active:scale-95 disabled:cursor-not-allowed disabled:border-zinc-300 disabled:text-zinc-400"
-            >
-              {isOutOfStock ? "Sold Out" : atMaxStock ? "Max Added" : "+ Bag"}
-            </button>
-
-            <button
-              type="button"
-              disabled={isOutOfStock}
-              onClick={handleBuyNow}
-              className="flex min-h-[44px] items-center justify-center rounded-xl bg-[#0F294A] px-4 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#091B33] active:scale-95 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500"
-            >
-              {isOutOfStock ? "Unavailable" : "Checkout"}
-            </button>
           </div>
         </div>
       </div>
