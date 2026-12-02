@@ -14,7 +14,7 @@ function ProductsContent() {
   const activeCat = categories.find((c) => c.slug === categoryParam);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 px-3 pt-4 pb-12 sm:px-6 sm:pt-6">
+    <div className="mx-auto max-w-7xl space-y-3 px-3 pt-3 pb-12 sm:space-y-5 sm:px-6 sm:pt-5">
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-zinc-500">
         <Link href="/" className="hover:text-[#18181B]">
           Home

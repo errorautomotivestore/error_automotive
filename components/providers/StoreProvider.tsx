@@ -60,6 +60,9 @@ interface StoreContextValue {
   selectedCategorySlug: string;
   sortBy: SortOption;
   flashOnly: boolean;
+  inStockOnly: boolean;
+  maxPriceInr: number | null;
+  filterSheetMode: "filter" | "sort";
   appliedCoupon: string;
   isCartOpen: boolean;
   isFilterOpen: boolean;
@@ -75,6 +78,11 @@ interface StoreContextValue {
   setSelectedCategorySlug: (slug: string) => void;
   setSortBy: (sort: SortOption) => void;
   setFlashOnly: (val: boolean) => void;
+  setInStockOnly: (val: boolean) => void;
+  setMaxPriceInr: (val: number | null) => void;
+  setFilterSheetMode: (mode: "filter" | "sort") => void;
+  openFilterSheet: (mode?: "filter" | "sort") => void;
+  resetAllFilters: () => void;
   setIsCartOpen: (open: boolean) => void;
   setIsFilterOpen: (open: boolean) => void;
   setIsMenuOpen: (open: boolean) => void;
@@ -124,10 +132,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [selectedCategorySlug, setSelectedCategorySlug] = useState("all");
   const [sortBy, setSortBy] = useState<SortOption>("featured");
   const [flashOnly, setFlashOnly] = useState(false);
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [maxPriceInr, setMaxPriceInr] = useState<number | null>(null);
+  const [filterSheetMode, setFilterSheetMode] = useState<"filter" | "sort">("filter");
   const [appliedCoupon, setAppliedCoupon] = useState("");
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  const openFilterSheet = useCallback((mode: "filter" | "sort" = "filter") => {
+    setFilterSheetMode(mode);
+    setIsFilterOpen(true);
+  }, []);
+
+  const resetAllFilters = useCallback(() => {
+    setSelectedCategorySlug("all");
+    setSortBy("featured");
+    setFlashOnly(false);
+    setInStockOnly(false);
+    setMaxPriceInr(null);
+    setSearchQuery("");
+  }, []);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
@@ -577,6 +602,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         selectedCategorySlug,
         sortBy,
         flashOnly,
+        inStockOnly,
+        maxPriceInr,
+        filterSheetMode,
         appliedCoupon,
         isCartOpen,
         isFilterOpen,
@@ -592,6 +620,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setSelectedCategorySlug,
         setSortBy,
         setFlashOnly,
+        setInStockOnly,
+        setMaxPriceInr,
+        setFilterSheetMode,
+        openFilterSheet,
+        resetAllFilters,
         setIsCartOpen,
         setIsFilterOpen,
         setIsMenuOpen,

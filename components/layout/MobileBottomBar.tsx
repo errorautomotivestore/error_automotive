@@ -9,11 +9,14 @@ import { buildWhatsAppUrl, storeConfig } from "@/lib/store-config";
 
 export function MobileBottomBar() {
   const pathname = usePathname();
-  const { totalItems, setIsCartOpen, setIsFilterOpen } = useStore();
+  const { totalItems, setIsCartOpen } = useStore();
 
   const whatsappHref = buildWhatsAppUrl(
     `Hi ${storeConfig.brandName}, I want to know more about your performance and styling accessories.`
   );
+
+  const isShopActive =
+    pathname.startsWith("/products") || pathname.startsWith("/category");
 
   return (
     <nav
@@ -33,18 +36,17 @@ export function MobileBottomBar() {
           <span>Home</span>
         </Link>
 
-        <button
-          type="button"
-          onClick={() => setIsFilterOpen(true)}
+        <Link
+          href="/products"
           className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 text-[11px] transition ${
-            pathname.startsWith("/products") || pathname.startsWith("/category")
+            isShopActive
               ? "font-bold text-[#0F294A]"
               : "font-medium text-zinc-500 hover:text-[#111318]"
           }`}
         >
           <Grid2x2 className="h-5 w-5" />
           <span>Shop</span>
-        </button>
+        </Link>
 
         <button
           type="button"

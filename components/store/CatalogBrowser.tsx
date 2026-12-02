@@ -2,8 +2,10 @@
 
 import React, { useEffect, useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { ArrowUpDown, SlidersHorizontal, X } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import { ProductCard } from "@/components/store/ProductCard";
+import { formatInr } from "@/lib/store-config";
 import { SortOption } from "@/lib/types";
 
 interface CatalogBrowserProps {
@@ -11,6 +13,13 @@ interface CatalogBrowserProps {
   showCategoryStrip?: boolean;
   syncUrl?: boolean;
 }
+
+const SORT_LABELS: Record<SortOption, string> = {
+  featured: "Featured",
+  "price-asc": "Low → High",
+  "price-desc": "High → Low",
+  discount: "Discount",
+};
 
 export function CatalogBrowser({
   initialCategorySlug,
@@ -26,11 +35,16 @@ export function CatalogBrowser({
     selectedCategorySlug,
     sortBy,
     flashOnly,
+    inStockOnly,
+    maxPriceInr,
     setSelectedCategorySlug,
     setSortBy,
     setFlashOnly,
+    setInStockOnly,
+    setMaxPriceInr,
     setSearchQuery,
-    setIsFilterOpen,
+    openFilterSheet,
+    resetAllFilters,
   } = useStore();
 
   useEffect(() => {
@@ -43,6 +57,12 @@ export function CatalogBrowser({
     () => categories.find((c) => c.slug === selectedCategorySlug) || null,
     [categories, selectedCategorySlug]
   );
+
+  const activeFilterCount =
+    (selectedCategorySlug !== "all" ? 1 : 0) +
+    (maxPriceInr !== null ? 1 : 0) +
+    (inStockOnly ? 1 : 0) +
+    (flashOnly ? 1 : 0);
 
   const handleCategorySelect = (slug: string) => {
     setSelectedCategorySlug(slug);
@@ -74,6 +94,14 @@ export function CatalogBrowser({
         return false;
       }
 
+      if (inStockOnly && (!product.inStock || product.stockCount <= 0)) {
+        return false;
+      }
+
+      if (maxPriceInr !== null && product.salePriceInr > maxPriceInr) {
+        return false;
+      }
+
       if (q) {
         const haystack = [
           product.name,
@@ -102,14 +130,23 @@ export function CatalogBrowser({
       });
     }
     return list;
-  }, [products, selectedCategorySlug, flashOnly, searchQuery, sortBy]);
+  }, [
+    products,
+    selectedCategorySlug,
+    flashOnly,
+    inStockOnly,
+    maxPriceInr,
+    searchQuery,
+    sortBy,
+  ]);
 
   return (
     <div id="catalog" className="space-y-4">
-      {/* Sticky D2C Pill/Text Filter Strip */}
+      {/* Option 1: Sticky Category Pills + Split Sort | Filter Bar */}
       {showCategoryStrip && (
-        <div className="sticky top-[56px] z-30 -mx-3 border-y border-[#ECEDEF] bg-white/95 px-3 py-2 backdrop-blur-md sm:-mx-6 sm:px-6">
-          <div className="flex gap-2 overflow-x-auto scrollbar-none">
+        <div className="sticky top-[56px] z-30 -mx-3 border-y border-[#ECEDEF] bg-white/95 backdrop-blur-md sm:-mx-6">
+          {/* Category Pills */}
+          <div className="flex gap-2 overflow-x-auto px-3 py-2 scrollbar-none sm:px-6">
             <button
               type="button"
               onClick={() => handleCategorySelect("all")}
@@ -140,10 +177,36 @@ export function CatalogBrowser({
               );
             })}
           </div>
+
+          {/* Mobile 50/50 Split Sort | Filter Sticky Bar (Myntra/Ajio style) */}
+          <div className="grid grid-cols-2 divide-x divide-[#ECEDEF] border-t border-[#ECEDEF] md:hidden">
+            <button
+              type="button"
+              onClick={() => openFilterSheet("sort")}
+              className="flex min-h-[42px] items-center justify-center gap-1.5 text-xs font-bold text-[#111318] active:bg-[#F4F5F7]"
+            >
+              <ArrowUpDown className="h-3.5 w-3.5 text-zinc-500" />
+              <span>Sort: {SORT_LABELS[sortBy]}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openFilterSheet("filter")}
+              className="flex min-h-[42px] items-center justify-center gap-1.5 text-xs font-bold text-[#0F294A] active:bg-[#F4F5F7]"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Filters</span>
+              {activeFilterCount > 0 && (
+                <span className="tabular-nums flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#0F294A] px-1 text-[10px] font-bold text-white">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
       )}
 
-      {/* Header & Clean Sort Controls */}
+      {/* Title, Item Count & Desktop Filter/Sort Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
         <div>
           <h2 className="font-display text-lg font-extrabold tracking-tight text-[#111318] sm:text-2xl">
@@ -157,18 +220,33 @@ export function CatalogBrowser({
           </p>
         </div>
 
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <select
-            aria-label="Sort products"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortOption)}
-            className="min-h-[40px] min-w-0 flex-1 rounded-full border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-base font-medium text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none sm:flex-none"
+        {/* Desktop Filter & Sort Bar */}
+        <div className="hidden items-center gap-2 md:flex">
+          <button
+            type="button"
+            onClick={() => openFilterSheet("filter")}
+            className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#ECEDEF] bg-[#F4F5F7] px-4 text-xs font-bold text-[#111318] transition hover:bg-zinc-200"
           >
-            <option value="featured">Sort: Featured</option>
-            <option value="price-asc">Price: Low to High</option>
-            <option value="price-desc">Price: High to Low</option>
-            <option value="discount">Biggest Discount</option>
-          </select>
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#0F294A]" />
+            <span>Filters</span>
+            {activeFilterCount > 0 && (
+              <span className="tabular-nums flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#0F294A] px-1 text-[10px] font-bold text-white">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setInStockOnly(!inStockOnly)}
+            className={`min-h-[40px] rounded-full border px-3.5 text-xs font-semibold transition ${
+              inStockOnly
+                ? "border-[#0F294A] bg-[#0F294A] text-white"
+                : "border-[#ECEDEF] bg-[#F4F5F7] text-[#111318] hover:bg-zinc-200"
+            }`}
+          >
+            In Stock
+          </button>
 
           <button
             type="button"
@@ -182,60 +260,106 @@ export function CatalogBrowser({
             On Sale
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIsFilterOpen(true)}
-            className="min-h-[40px] rounded-full border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-xs font-semibold text-[#111318] hover:bg-zinc-200 md:hidden"
+          <select
+            aria-label="Sort products"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortOption)}
+            className="min-h-[40px] rounded-full border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-base font-semibold text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
           >
-            Categories
-          </button>
+            <option value="featured">Sort: Featured</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+            <option value="discount">Biggest Discount</option>
+          </select>
         </div>
       </div>
 
-      {/* Active filter pills */}
-      {(selectedCategorySlug !== "all" || flashOnly || searchQuery) && (
+      {/* Removable Active Filter Chips */}
+      {(activeFilterCount > 0 || searchQuery) && (
         <div className="flex flex-wrap items-center gap-2">
           {activeCategory && (
             <button
               type="button"
               onClick={() => handleCategorySelect("all")}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded border border-[#0F294A]/30 bg-sky-50 px-2.5 text-xs font-semibold text-[#0F294A]"
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#0F294A]/25 bg-sky-50 px-3 text-xs font-bold text-[#0F294A]"
             >
-              <span>{activeCategory.name}</span>
-              <span aria-hidden="true">×</span>
+              <span>{activeCategory.shortName}</span>
+              <X className="h-3 w-3" />
+            </button>
+          )}
+          {maxPriceInr !== null && (
+            <button
+              type="button"
+              onClick={() => setMaxPriceInr(null)}
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#0F294A]/25 bg-sky-50 px-3 text-xs font-bold text-[#0F294A]"
+            >
+              <span>Under {formatInr(maxPriceInr)}</span>
+              <X className="h-3 w-3" />
+            </button>
+          )}
+          {inStockOnly && (
+            <button
+              type="button"
+              onClick={() => setInStockOnly(false)}
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#0F294A]/25 bg-sky-50 px-3 text-xs font-bold text-[#0F294A]"
+            >
+              <span>In Stock Only</span>
+              <X className="h-3 w-3" />
+            </button>
+          )}
+          {flashOnly && (
+            <button
+              type="button"
+              onClick={() => setFlashOnly(false)}
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#0F294A]/25 bg-sky-50 px-3 text-xs font-bold text-[#0F294A]"
+            >
+              <span>On Sale</span>
+              <X className="h-3 w-3" />
             </button>
           )}
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded border border-[#D4D4D8] bg-white px-2.5 text-xs font-semibold text-[#18181B]"
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-xs font-bold text-[#111318]"
             >
               <span>&ldquo;{searchQuery}&rdquo;</span>
-              <span aria-hidden="true">×</span>
+              <X className="h-3 w-3" />
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              resetAllFilters();
+              if (syncUrl && pathname === "/products") {
+                router.replace("/products", { scroll: false });
+              }
+            }}
+            className="text-xs font-bold text-zinc-500 underline hover:text-[#111318]"
+          >
+            Clear All
+          </button>
         </div>
       )}
 
       {/* Product Grid */}
       {filteredAndSortedProducts.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-md border border-[#E4E4E7] bg-white px-4 py-14 text-center">
-          <p className="font-display text-base font-bold text-[#18181B]">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-[#ECEDEF] bg-white px-4 py-14 text-center">
+          <p className="font-display text-base font-bold text-[#111318]">
             No products matched your filter
           </p>
           <p className="mt-1 max-w-md text-xs text-zinc-500">
-            Clear your search query or switch back to All Products to browse the full catalog.
+            Adjust your price range or clear active filters to browse the full catalog.
           </p>
           <button
             type="button"
             onClick={() => {
-              handleCategorySelect("all");
-              setSortBy("featured");
-              setFlashOnly(false);
-              setSearchQuery("");
+              resetAllFilters();
+              if (syncUrl && pathname === "/products") {
+                router.replace("/products", { scroll: false });
+              }
             }}
-            className="mt-4 inline-flex min-h-[44px] items-center rounded bg-[#0F294A] px-5 text-xs font-bold text-white hover:bg-[#091B33]"
+            className="mt-4 inline-flex min-h-[44px] items-center rounded-xl bg-[#0F294A] px-5 text-xs font-bold text-white hover:bg-[#091B33]"
           >
             Reset Filters
           </button>
