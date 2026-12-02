@@ -11,6 +11,7 @@ import {
   Package,
   ShieldCheck,
   ShoppingBag,
+  Truck,
   UserCheck,
   X,
 } from "lucide-react";
@@ -27,6 +28,7 @@ export function MobileMenuDrawer() {
     setIsCartOpen,
     categories,
     products,
+    orders,
     totalItems,
     totalInr,
     signOut,
@@ -167,11 +169,34 @@ export function MobileMenuDrawer() {
             )}
           </div>
 
-          {/* 2. Cart / Bag Row */}
+          {/* 2. Orders Tracking & Cart Row */}
           <div className="space-y-2">
             <p className="text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
-              Your Bag
+              Orders &amp; Bag
             </p>
+            <Link
+              href="/account#orders"
+              onClick={() => setIsMenuOpen(false)}
+              className="flex min-h-[48px] w-full items-center justify-between rounded-2xl border border-[#ECEDEF] bg-[#F4F5F7] px-3.5 text-left transition hover:bg-zinc-200"
+            >
+              <span className="flex items-center gap-2.5 text-xs font-bold text-[#111318]">
+                <Truck className="h-4 w-4 text-[#0F294A]" />
+                <span>My Orders &amp; Tracking</span>
+              </span>
+              <span className="flex items-center gap-1.5 text-xs font-extrabold text-[#0F294A]">
+                {user ? (
+                  <span className="tabular-nums rounded-full bg-white px-2 py-0.5 text-[11px]">
+                    {orders.length}
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-semibold text-zinc-500">
+                    Sign In
+                  </span>
+                )}
+                <ChevronRight className="h-4 w-4 text-zinc-400" />
+              </span>
+            </Link>
+
             <button
               type="button"
               onClick={() => {

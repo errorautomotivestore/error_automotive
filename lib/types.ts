@@ -98,6 +98,9 @@ export interface Order {
   paymentStatus: PaymentStatus;
   razorpayPaymentId?: string;
   status: OrderStatus;
+  courierName?: string;
+  trackingNumber?: string;
+  trackingUrl?: string;
   createdAt: string;
 }
 

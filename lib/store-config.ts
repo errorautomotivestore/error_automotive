@@ -238,3 +238,53 @@ export function formatCouponBenefit(coupon: Coupon): string {
       : "";
   return `${coupon.discountValue}% OFF${capText}`;
 }
+
+export const COURIER_SERVICES = [
+  "Delhivery",
+  "BlueDart",
+  "DTDC",
+  "Xpressbees",
+  "India Post",
+  "Ecom Express",
+  "Trackon",
+  "Other",
+] as const;
+
+export function buildCourierTrackingUrl(
+  courierName?: string,
+  trackingNumber?: string,
+  explicitUrl?: string
+): string | undefined {
+  const manual = explicitUrl?.trim();
+  if (manual) {
+    return /^https?:\/\//i.test(manual) ? manual : `https://${manual}`;
+  }
+  const code = trackingNumber?.trim();
+  if (!code) return undefined;
+
+  const partner = (courierName || "").trim().toLowerCase();
+  const encoded = encodeURIComponent(code);
+
+  if (partner.includes("delhivery")) {
+    return `https://www.delhivery.com/track/package/${encoded}`;
+  }
+  if (partner.includes("bluedart")) {
+    return `https://www.bluedart.com/tracking?trackFor=0&trackNo=${encoded}`;
+  }
+  if (partner.includes("dtdc")) {
+    return `https://www.dtdc.in/tracking/shipment-tracking.asp?strCnno=${encoded}`;
+  }
+  if (partner.includes("xpressbees")) {
+    return `https://www.xpressbees.com/shipment/tracking?awbNo=${encoded}`;
+  }
+  if (partner.includes("india post")) {
+    return `https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx`;
+  }
+  if (partner.includes("ecom")) {
+    return `https://ecomexpress.in/tracking/?awb_field=${encoded}`;
+  }
+  if (partner.includes("trackon")) {
+    return `https://www.trackon.in/`;
+  }
+  return `https://www.google.com/search?q=${encodeURIComponent(`${courierName || "track package"} ${code}`)}`;
+}

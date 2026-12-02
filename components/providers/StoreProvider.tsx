@@ -33,6 +33,7 @@ import {
   syncSeedCatalogToDb,
   updateOrderPaymentStatus,
   updateOrderStatus,
+  updateOrderTracking,
 } from "@/lib/data-service";
 import { SEED_PRODUCTS } from "@/lib/seed-products";
 import {
@@ -138,6 +139,15 @@ interface StoreContextValue {
   changeOrderPaymentStatus: (
     orderId: string,
     paymentStatus: PaymentStatus
+  ) => Promise<void>;
+  updateOrderTrackingDetails: (
+    orderId: string,
+    tracking: {
+      courierName?: string;
+      trackingNumber?: string;
+      trackingUrl?: string;
+      status?: OrderStatus;
+    }
   ) => Promise<void>;
   syncDefaultCatalog: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -732,6 +742,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [orders, showToast]
   );
 
+  const updateOrderTrackingDetails = useCallback(
+    async (
+      orderId: string,
+      tracking: {
+        courierName?: string;
+        trackingNumber?: string;
+        trackingUrl?: string;
+        status?: OrderStatus;
+      }
+    ) => {
+      try {
+        const updated = await updateOrderTracking(orderId, tracking, orders);
+        setOrders(updated);
+        showToast("Courier & tracking details saved");
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Failed to update courier tracking.";
+        showToast(msg);
+        throw err;
+      }
+    },
+    [orders, showToast]
+  );
+
   const syncDefaultCatalog = useCallback(async () => {
     try {
       const res = await syncSeedCatalogToDb();
@@ -811,6 +847,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         restoreDefaultCoupons,
         changeOrderStatus,
         changeOrderPaymentStatus,
+        updateOrderTrackingDetails,
         syncDefaultCatalog,
         refreshProfile,
         signOut,

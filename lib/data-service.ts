@@ -327,6 +327,9 @@ interface DbOrderRow {
   payment_status: PaymentStatus;
   razorpay_payment_id: string | null;
   status: OrderStatus;
+  courier_name: string | null;
+  tracking_number: string | null;
+  tracking_url: string | null;
   created_at: string;
 }
 
@@ -426,6 +429,9 @@ function mapRowToOrder(row: DbOrderRow): Order {
     paymentStatus: row.payment_status,
     razorpayPaymentId: row.razorpay_payment_id || undefined,
     status: row.status,
+    courierName: row.courier_name || undefined,
+    trackingNumber: row.tracking_number || undefined,
+    trackingUrl: row.tracking_url || undefined,
     createdAt: row.created_at,
   };
 }
@@ -938,6 +944,55 @@ export async function updateOrderPaymentStatus(
 
   const updated = currentOrders.map((o) =>
     o.id === orderId ? { ...o, paymentStatus } : o
+  );
+  writeLocalOrders(updated);
+  return updated;
+}
+
+export async function updateOrderTracking(
+  orderId: string,
+  tracking: {
+    courierName?: string;
+    trackingNumber?: string;
+    trackingUrl?: string;
+    status?: OrderStatus;
+  },
+  currentOrders: Order[]
+): Promise<Order[]> {
+  const cleanCourier = tracking.courierName?.trim() || "";
+  const cleanTrackingNo = tracking.trackingNumber?.trim() || "";
+  const cleanTrackingUrl = tracking.trackingUrl?.trim() || "";
+
+  const supabase = getSupabaseClient();
+  if (supabase && isUuid(orderId)) {
+    const payload: Record<string, string | null> = {
+      courier_name: cleanCourier || null,
+      tracking_number: cleanTrackingNo || null,
+      tracking_url: cleanTrackingUrl || null,
+    };
+    if (tracking.status) {
+      payload.status = tracking.status;
+    }
+
+    const { error } = await supabase
+      .from("orders")
+      .update(payload)
+      .eq("id", orderId);
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  const updated = currentOrders.map((o) =>
+    o.id === orderId
+      ? {
+          ...o,
+          courierName: cleanCourier || undefined,
+          trackingNumber: cleanTrackingNo || undefined,
+          trackingUrl: cleanTrackingUrl || undefined,
+          status: tracking.status || o.status,
+        }
+      : o
   );
   writeLocalOrders(updated);
   return updated;

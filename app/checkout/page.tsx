@@ -341,17 +341,36 @@ export default function CheckoutPage() {
   };
 
   if (confirmedOrder) {
+    const accountPageUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/account#orders`
+        : "https://errorautomotive.store/account#orders";
+
     const accountHintLines =
       accountStatus === "created"
         ? [
             ``,
-            `--- Your Account Details ---`,
+            `--- Your Account Login & Tracking ---`,
+            `Track Order: ${accountPageUrl}`,
             `Login Email: ${confirmedOrder.email}`,
             `Temp Password: ${storeConfig.defaultCustomerPassword}`,
-            `Hint: Log in on our website (/account) with this email & temp password, then change your password!`,
+            `Hint: Log in at My Account with this Gmail & password to track your order and change your password later.`,
+          ]
+        : accountStatus === "existing" && !confirmedOrder.userId
+        ? [
+            ``,
+            `--- Account & Order Tracking ---`,
+            `Track Order: ${accountPageUrl}`,
+            `Login Email: ${confirmedOrder.email}`,
+            `New User Password: ${storeConfig.defaultCustomerPassword} (use this if it's your first login, then change password in My Account)`,
           ]
         : confirmedOrder.email
-        ? [``, `Customer Email: ${confirmedOrder.email}`]
+        ? [
+            ``,
+            `--- Order Tracking ---`,
+            `Customer Email: ${confirmedOrder.email}`,
+            `Track Order: ${accountPageUrl}`,
+          ]
         : [];
 
     const waSummary = [
@@ -408,36 +427,44 @@ export default function CheckoutPage() {
           </p>
 
           {/* Auto-Created Account Notice with WELCOMEERROR hint */}
-          {(accountStatus === "created" || accountStatus === "signed_in") && (
+          {(accountStatus === "created" ||
+            accountStatus === "existing" ||
+            accountStatus === "signed_in") && (
             <div className="mt-5 rounded-2xl border border-[#0F294A]/20 bg-sky-50 p-4 text-left text-xs text-[#0F294A]">
               <p className="flex items-center gap-1.5 font-display text-sm font-extrabold">
                 <KeyRound className="h-4 w-4 shrink-0" />
                 {accountStatus === "created"
                   ? "Account Created Automatically for Order Tracking!"
+                  : accountStatus === "existing"
+                  ? "Track Your Order Online in My Account"
                   : "Order Linked to Your Account!"}
               </p>
               <p className="mt-1 leading-relaxed text-zinc-700">
-                {accountStatus === "created" ? (
+                {accountStatus === "created" || accountStatus === "existing" ? (
                   <>
-                    You can log in right away at{" "}
-                    <Link href="/account" className="font-bold underline">
-                      My Account
+                    Log in at{" "}
+                    <Link href="/account#orders" className="font-bold underline">
+                      My Orders &amp; Account
                     </Link>{" "}
                     with{" "}
-                    <strong className="text-[#111318]">{confirmedOrder.email}</strong>{" "}
-                    and temporary password{" "}
+                    <strong className="text-[#111318]">{confirmedOrder.email}</strong>
+                    {accountStatus === "created"
+                      ? " and temporary password "
+                      : " (new customer temp password: "}
                     <code className="rounded bg-white px-1.5 py-0.5 font-extrabold text-[#0F294A]">
                       {storeConfig.defaultCustomerPassword}
                     </code>
-                    , then set your own private password. (Included in your WhatsApp message too.)
+                    {accountStatus === "created"
+                      ? ", then set your own private password. (Included in your WhatsApp message too.)"
+                      : ", or your saved password). Included in your WhatsApp message too."}
                   </>
                 ) : (
                   <>
                     Your order is saved under{" "}
                     <strong className="text-[#111318]">{confirmedOrder.email}</strong>.
-                    You can view &amp; manage it anytime in{" "}
-                    <Link href="/account" className="font-bold underline">
-                      My Account
+                    You can view &amp; track courier updates anytime in{" "}
+                    <Link href="/account#orders" className="font-bold underline">
+                      My Orders
                     </Link>
                     .
                   </>

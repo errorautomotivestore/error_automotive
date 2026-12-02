@@ -153,6 +153,9 @@ create table if not exists public.orders (
   payment_status text not null default 'PENDING' check (payment_status in ('PENDING', 'PAID')),
   razorpay_payment_id text,
   status text not null default 'Confirmed' check (status in ('Confirmed', 'Packed', 'Dispatched', 'Delivered')),
+  courier_name text,
+  tracking_number text,
+  tracking_url text,
   created_at timestamptz not null default now()
 );
 

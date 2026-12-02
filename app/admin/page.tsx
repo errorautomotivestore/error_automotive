@@ -24,6 +24,7 @@ import {
   Sparkles,
   Tag,
   Trash2,
+  Truck,
   X,
   Zap,
 } from "lucide-react";
@@ -31,7 +32,9 @@ import { useStore } from "@/components/providers/StoreProvider";
 import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { normalizeCouponCode, uploadProductImage } from "@/lib/data-service";
 import {
+  buildCourierTrackingUrl,
   buildWhatsAppUrl,
+  COURIER_SERVICES,
   formatCouponBenefit,
   formatInr,
   slugifyText,
@@ -42,6 +45,7 @@ import {
   CategoryItem,
   Coupon,
   CouponDiscountType,
+  Order,
   OrderStatus,
   Product,
   StoryHighlight,
@@ -78,6 +82,7 @@ export default function AdminDashboardPage() {
     restoreDefaultCoupons,
     changeOrderStatus,
     changeOrderPaymentStatus,
+    updateOrderTrackingDetails,
     syncDefaultCatalog,
     signOut,
     showToast,
@@ -174,6 +179,16 @@ export default function AdminDashboardPage() {
   const [cpActive, setCpActive] = useState(true);
   const [savingCoupon, setSavingCoupon] = useState(false);
   const [couponFormError, setCouponFormError] = useState("");
+
+  // Order Courier & Tracking Drawer State
+  const [trackingOrder, setTrackingOrder] = useState<Order | null>(null);
+  const [trCourier, setTrCourier] = useState<string>("Delhivery");
+  const [trCustomCourier, setTrCustomCourier] = useState("");
+  const [trNumber, setTrNumber] = useState("");
+  const [trUrl, setTrUrl] = useState("");
+  const [trStatus, setTrStatus] = useState<OrderStatus>("Dispatched");
+  const [savingTracking, setSavingTracking] = useState(false);
+  const [trackingError, setTrackingError] = useState("");
 
   // Filtered Lists
   const filteredProducts = useMemo(() => {
@@ -619,6 +634,52 @@ export default function AdminDashboardPage() {
       );
     } finally {
       setSavingCoupon(false);
+    }
+  };
+
+  // Order Courier & Tracking Handlers
+  const openOrderTracking = (order: Order) => {
+    setTrackingOrder(order);
+    setTrackingError("");
+    const existingCourier = order.courierName || "Delhivery";
+    const isPreset = (COURIER_SERVICES as readonly string[]).includes(
+      existingCourier
+    );
+    setTrCourier(isPreset ? existingCourier : "Other");
+    setTrCustomCourier(isPreset ? "" : existingCourier);
+    setTrNumber(order.trackingNumber || "");
+    setTrUrl(order.trackingUrl || "");
+    setTrStatus(order.status === "Confirmed" ? "Dispatched" : order.status);
+  };
+
+  const handleSaveTracking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!trackingOrder) return;
+    setTrackingError("");
+
+    const resolvedCourier =
+      trCourier === "Other" ? trCustomCourier.trim() : trCourier;
+    const cleanNumber = trNumber.trim();
+    const autoOrCustomUrl =
+      trUrl.trim() ||
+      buildCourierTrackingUrl(resolvedCourier, cleanNumber) ||
+      "";
+
+    setSavingTracking(true);
+    try {
+      await updateOrderTrackingDetails(trackingOrder.id, {
+        courierName: resolvedCourier,
+        trackingNumber: cleanNumber,
+        trackingUrl: autoOrCustomUrl,
+        status: trStatus,
+      });
+      setTrackingOrder(null);
+    } catch (err) {
+      setTrackingError(
+        err instanceof Error ? err.message : "Could not save tracking info."
+      );
+    } finally {
+      setSavingTracking(false);
     }
   };
 
@@ -1178,8 +1239,11 @@ export default function AdminDashboardPage() {
           ) : (
             <div className="space-y-3">
               {filteredOrders.map((order) => {
+                const trackPart = order.trackingNumber
+                  ? ` Your order (${order.courierName || "Courier"}: ${order.trackingNumber}) is currently ${order.status}.`
+                  : "";
                 const customerWaHref = buildWhatsAppUrl(
-                  `Hi ${order.customerName}, regarding your Error Automotive Order ${order.orderNumber} (Total: ${formatInr(order.totalInr)}).`
+                  `Hi ${order.customerName}, regarding your Error Automotive Order ${order.orderNumber} (Total: ${formatInr(order.totalInr)}).${trackPart}`
                 );
                 const isPaid = order.paymentStatus === "PAID";
 
@@ -1226,6 +1290,17 @@ export default function AdminDashboardPage() {
                             )
                             .join(", ")}
                         </p>
+                        {(order.courierName || order.trackingNumber) && (
+                          <div className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-[#0F294A]/20 bg-[#F4F7FC] px-2.5 py-1 text-[11px] font-bold text-[#0F294A]">
+                            <Truck className="h-3.5 w-3.5 shrink-0" />
+                            <span>
+                              {order.courierName || "Courier"}
+                              {order.trackingNumber
+                                ? ` • ${order.trackingNumber}`
+                                : ""}
+                            </span>
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
@@ -1250,6 +1325,19 @@ export default function AdminDashboardPage() {
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             <span>{isPaid ? "Paid" : "Mark Paid"}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => openOrderTracking(order)}
+                            className="flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#0F294A]/25 bg-[#F4F7FC] px-3 text-xs font-bold text-[#0F294A] hover:bg-zinc-200"
+                          >
+                            <Truck className="h-3.5 w-3.5" />
+                            <span>
+                              {order.trackingNumber
+                                ? "Edit Tracking"
+                                : "Courier / Track"}
+                            </span>
                           </button>
 
                           <a
@@ -2438,6 +2526,117 @@ export default function AdminDashboardPage() {
               : editingCouponId
               ? "Save Coupon Changes"
               : "Publish Coupon Code"}
+          </button>
+        </form>
+      </ResponsiveSheet>
+
+      {/* ========================================================= */}
+      {/* DRAWER: UPDATE ORDER COURIER & TRACKING                   */}
+      {/* ========================================================= */}
+      <ResponsiveSheet
+        open={Boolean(trackingOrder)}
+        onClose={() => setTrackingOrder(null)}
+        title={`Shipment Tracking • ${trackingOrder?.orderNumber || ""}`}
+        subtitle="Customer sees courier partner, AWB number & live track link inside My Orders"
+        desktopMode="drawer"
+      >
+        <form onSubmit={handleSaveTracking} className="space-y-4">
+          {trackingError && (
+            <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
+              {trackingError}
+            </p>
+          )}
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-zinc-700">
+              Courier Partner
+            </label>
+            <select
+              value={trCourier}
+              onChange={(e) => setTrCourier(e.target.value)}
+              className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base font-semibold text-[#111318] focus:border-[#0F294A] focus:outline-none"
+            >
+              {COURIER_SERVICES.map((svc) => (
+                <option key={svc} value={svc}>
+                  {svc}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {trCourier === "Other" && (
+            <div>
+              <label className="mb-1 block text-xs font-bold text-zinc-700">
+                Custom Courier Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={trCustomCourier}
+                onChange={(e) => setTrCustomCourier(e.target.value)}
+                placeholder="e.g. Professional Couriers / Shree Maruti"
+                className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+              />
+            </div>
+          )}
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-zinc-700">
+              Tracking Number / AWB *
+            </label>
+            <input
+              type="text"
+              required
+              value={trNumber}
+              onChange={(e) => setTrNumber(e.target.value.trim())}
+              placeholder="e.g. DLV9948271625"
+              className="min-h-[44px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 font-mono text-base font-bold text-[#0F294A] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-zinc-700">
+              Tracking URL (optional — auto-generated for major couriers)
+            </label>
+            <input
+              type="url"
+              value={trUrl}
+              onChange={(e) => setTrUrl(e.target.value)}
+              placeholder="Leave blank to auto-link courier tracking page"
+              className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-zinc-700">
+              Update Order Status
+            </label>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {ORDER_STATUSES.map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setTrStatus(st)}
+                  className={`min-h-[38px] rounded-xl px-2.5 text-xs font-bold transition ${
+                    trStatus === st
+                      ? "bg-[#0F294A] text-white"
+                      : "border border-[#ECEDEF] bg-[#F4F5F7] text-zinc-700"
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={savingTracking}
+            className="min-h-[48px] w-full rounded-xl bg-[#0F294A] text-sm font-extrabold text-white hover:bg-[#091B33] disabled:opacity-50"
+          >
+            {savingTracking
+              ? "Saving Tracking..."
+              : "Save Courier & Tracking Info"}
           </button>
         </form>
       </ResponsiveSheet>

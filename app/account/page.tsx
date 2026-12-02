@@ -4,18 +4,35 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
+  Copy,
+  ExternalLink,
   KeyRound,
   LogOut,
   Mail,
   MessageCircle,
   Package,
+  RefreshCw,
   ShieldCheck,
+  Truck,
   UserCheck,
 } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import { updateUserProfile } from "@/lib/data-service";
-import { buildWhatsAppUrl, formatInr, storeConfig } from "@/lib/store-config";
+import {
+  buildCourierTrackingUrl,
+  buildWhatsAppUrl,
+  formatInr,
+  storeConfig,
+} from "@/lib/store-config";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { OrderStatus } from "@/lib/types";
+
+const ORDER_STEPS: OrderStatus[] = [
+  "Confirmed",
+  "Packed",
+  "Dispatched",
+  "Delivered",
+];
 
 const INDIAN_STATES = [
   "Maharashtra",
@@ -42,9 +59,11 @@ export default function AccountPage() {
     authLoading,
     orders,
     refreshProfile,
+    refreshData,
     signOut,
     showToast,
   } = useStore();
+  const [refreshingOrders, setRefreshingOrders] = useState(false);
 
   const [authTab, setAuthTab] = useState<"signin" | "signup" | "reset">(
     "signin"
@@ -626,8 +645,8 @@ export default function AccountPage() {
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Column: Shipping Profile + Change Password */}
-        <div className="min-w-0 space-y-5 lg:col-span-5">
+        {/* Left Column on Desktop (Below Orders on Mobile): Shipping Profile + Change Password */}
+        <div className="order-2 min-w-0 space-y-5 lg:order-1 lg:col-span-5">
           <form
             onSubmit={handleSaveProfile}
             className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-[#ECEDEF] bg-white p-4 sm:p-5"
@@ -799,19 +818,42 @@ export default function AccountPage() {
         </form>
       </div>
 
-        {/* My Orders History */}
-        <section className="min-w-0 space-y-3 lg:col-span-7">
-          <div className="flex items-center justify-between">
+        {/* My Orders History & Live Shipment Tracking */}
+        <section
+          id="orders"
+          className="order-1 min-w-0 space-y-3 lg:order-2 lg:col-span-7"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 font-display text-base font-extrabold text-[#111318]">
               <Package className="h-4 w-4 text-[#0F294A]" />
-              My Orders ({orders.length})
+              My Orders &amp; Tracking ({orders.length})
             </h2>
-            <Link
-              href="/products"
-              className="text-xs font-bold text-[#0F294A] hover:underline"
-            >
-              Shop More →
-            </Link>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                disabled={refreshingOrders}
+                onClick={async () => {
+                  setRefreshingOrders(true);
+                  await refreshData();
+                  setRefreshingOrders(false);
+                  showToast("Order statuses refreshed");
+                }}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[#ECEDEF] bg-white px-2.5 text-[11px] font-bold text-[#0F294A] hover:bg-[#F4F5F7] disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${
+                    refreshingOrders ? "animate-spin" : ""
+                  }`}
+                />
+                <span>{refreshingOrders ? "Syncing..." : "Refresh Status"}</span>
+              </button>
+              <Link
+                href="/products"
+                className="text-xs font-bold text-[#0F294A] hover:underline"
+              >
+                Shop More →
+              </Link>
+            </div>
           </div>
 
           {orders.length === 0 ? (
@@ -820,7 +862,7 @@ export default function AccountPage() {
                 No orders yet
               </p>
               <p className="mt-1 text-xs text-zinc-500">
-                Your confirmed WhatsApp / UPI orders will appear here.
+                Your confirmed WhatsApp / UPI orders and live courier tracking will appear here.
               </p>
               <Link
                 href="/products"
@@ -830,16 +872,25 @@ export default function AccountPage() {
               </Link>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               {orders.map((order) => {
                 const payHref = buildWhatsAppUrl(
                   `Hi ${storeConfig.brandName}, checking payment/dispatch for Order ${order.orderNumber} (Total: ${formatInr(order.totalInr)}).`
+                );
+                const stepIdx = Math.max(
+                  0,
+                  ORDER_STEPS.indexOf(order.status)
+                );
+                const trackHref = buildCourierTrackingUrl(
+                  order.courierName,
+                  order.trackingNumber,
+                  order.trackingUrl
                 );
 
                 return (
                   <div
                     key={order.id}
-                    className="rounded-2xl border border-[#ECEDEF] bg-white p-4 space-y-2.5"
+                    className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-[#ECEDEF] bg-white p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
@@ -867,10 +918,38 @@ export default function AccountPage() {
                             ? "Payment Verified"
                             : "Payment Pending on WhatsApp"}
                         </span>
-                        <span className="rounded-full bg-[#F4F5F7] px-2.5 py-0.5 text-[10px] font-bold text-[#111318]">
+                        <span className="rounded-full bg-[#0F294A] px-2.5 py-0.5 text-[10px] font-bold text-white">
                           {order.status}
                         </span>
                       </div>
+                    </div>
+
+                    {/* 4-Step Order Progress Bar */}
+                    <div className="grid grid-cols-4 gap-1.5 rounded-xl bg-[#F4F5F7] p-2">
+                      {ORDER_STEPS.map((st, idx) => {
+                        const completed = idx <= stepIdx;
+                        const isCurrent = idx === stepIdx;
+                        return (
+                          <div key={st} className="space-y-1 text-center">
+                            <div
+                              className={`h-1.5 w-full rounded-full transition ${
+                                completed ? "bg-[#0F294A]" : "bg-zinc-300"
+                              }`}
+                            />
+                            <span
+                              className={`block truncate text-[10px] ${
+                                isCurrent
+                                  ? "font-extrabold text-[#0F294A]"
+                                  : completed
+                                  ? "font-bold text-zinc-700"
+                                  : "font-medium text-zinc-400"
+                              }`}
+                            >
+                              {st}
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
 
                     <p className="text-xs text-zinc-700">
@@ -878,6 +957,56 @@ export default function AccountPage() {
                         .map((i) => `${i.qty}× ${i.name} (${i.variantLabel})`)
                         .join(", ")}
                     </p>
+
+                    {/* Courier & Live Tracking Info Card */}
+                    {order.courierName || order.trackingNumber || trackHref ? (
+                      <div className="flex flex-col gap-2.5 rounded-xl border border-[#0F294A]/20 bg-[#F4F7FC] p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="flex items-center gap-1.5 font-bold text-[#0F294A]">
+                            <Truck className="h-3.5 w-3.5 shrink-0" />
+                            <span>
+                              {order.courierName || "Courier Assigned"}
+                            </span>
+                          </p>
+                          {order.trackingNumber && (
+                            <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-700">
+                              <span>Tracking / AWB:</span>
+                              <code className="rounded bg-white px-1.5 py-0.5 font-mono font-extrabold text-[#111318]">
+                                {order.trackingNumber}
+                              </code>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(
+                                    order.trackingNumber || ""
+                                  );
+                                  showToast("Tracking number copied");
+                                }}
+                                className="inline-flex items-center gap-0.5 font-bold text-[#0F294A] hover:underline"
+                              >
+                                <Copy className="h-3 w-3" /> Copy
+                              </button>
+                            </p>
+                          )}
+                        </div>
+
+                        {trackHref && (
+                          <a
+                            href={trackHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0F294A] px-3 text-xs font-bold text-white hover:bg-[#091B33]"
+                          >
+                            <span>Track Shipment</span>
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="rounded-xl bg-[#F4F5F7] px-3 py-2 text-[11px] text-zinc-500">
+                        Courier service &amp; tracking ID will appear here once Admin updates dispatch details.
+                      </p>
+                    )}
 
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#ECEDEF] pt-2.5">
                       <span className="tabular-nums text-sm font-extrabold text-[#111318]">
@@ -893,7 +1022,7 @@ export default function AccountPage() {
                         <MessageCircle className="h-3.5 w-3.5" />
                         <span>
                           {order.paymentStatus === "PAID"
-                            ? "Track via WhatsApp"
+                            ? "Help via WhatsApp"
                             : "Pay via WhatsApp"}
                         </span>
                       </a>
