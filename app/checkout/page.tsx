@@ -781,26 +781,28 @@ export default function CheckoutPage() {
                 onClick={() => setPaymentMethod("WHATSAPP_UPI")}
                 className={`flex min-h-[72px] items-center gap-3 rounded-xl border p-3.5 text-left transition ${
                   paymentMethod === "WHATSAPP_UPI"
-                    ? "border-[#0F294A] bg-[#0F294A] text-white"
-                    : "border-[#ECEDEF] bg-[#F4F5F7] text-[#111318]"
+                    ? "border-emerald-500 bg-emerald-50 text-[#111318]"
+                    : "border-[#ECEDEF] bg-[#F4F5F7] text-[#111318] hover:border-emerald-300"
                 }`}
               >
-                <MessageCircle
-                  className={`h-6 w-6 shrink-0 ${
+                <span
+                  aria-hidden="true"
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                     paymentMethod === "WHATSAPP_UPI"
-                      ? "text-emerald-300"
-                      : "text-emerald-600"
+                      ? "border-emerald-600"
+                      : "border-zinc-400"
                   }`}
+                >
+                  {paymentMethod === "WHATSAPP_UPI" && (
+                    <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                  )}
+                </span>
+                <MessageCircle
+                  className="h-6 w-6 shrink-0 text-emerald-700"
                 />
                 <div>
                   <p className="text-sm font-bold">Pay on WhatsApp (UPI / QR)</p>
-                  <p
-                    className={`text-[11px] ${
-                      paymentMethod === "WHATSAPP_UPI"
-                        ? "text-zinc-200"
-                        : "text-zinc-500"
-                    }`}
-                  >
+                  <p className="text-[11px] text-zinc-600">
                     Chat with {storeConfig.phoneDisplay}, pay UPI &amp; dispatch
                   </p>
                 </div>
@@ -812,26 +814,28 @@ export default function CheckoutPage() {
                   onClick={() => setPaymentMethod("RAZORPAY")}
                   className={`flex min-h-[72px] items-center gap-3 rounded-xl border p-3.5 text-left transition ${
                     paymentMethod === "RAZORPAY"
-                      ? "border-[#0F294A] bg-[#0F294A] text-white"
-                      : "border-[#ECEDEF] bg-[#F4F5F7] text-[#111318]"
+                      ? "border-sky-500 bg-sky-50 text-[#111318]"
+                      : "border-[#ECEDEF] bg-[#F4F5F7] text-[#111318] hover:border-sky-300"
                   }`}
                 >
-                  <CreditCard
-                    className={`h-6 w-6 shrink-0 ${
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                       paymentMethod === "RAZORPAY"
-                        ? "text-sky-300"
-                        : "text-[#0F294A]"
+                        ? "border-sky-600"
+                        : "border-zinc-400"
                     }`}
+                  >
+                    {paymentMethod === "RAZORPAY" && (
+                      <span className="h-2 w-2 rounded-full bg-sky-600" />
+                    )}
+                  </span>
+                  <CreditCard
+                    className="h-6 w-6 shrink-0 text-sky-700"
                   />
                   <div>
                     <p className="text-sm font-bold">Razorpay (UPI / Cards)</p>
-                    <p
-                      className={`text-[11px] ${
-                        paymentMethod === "RAZORPAY"
-                          ? "text-zinc-200"
-                          : "text-zinc-500"
-                      }`}
-                    >
+                    <p className="text-[11px] text-zinc-600">
                       GPay, PhonePe, Paytm, RuPay &amp; Cards
                     </p>
                   </div>
