@@ -133,8 +133,6 @@ export default function AccountPage() {
       }
       return;
     }
-
-    showToast("Signed in successfully");
   };
 
   const handleSignUp = async (e: React.FormEvent) => {
@@ -175,7 +173,6 @@ export default function AccountPage() {
 
     if (data.user && data.session) {
       setAuthSubmitting(false);
-      showToast("Account created & signed in!");
       return;
     }
 
@@ -186,9 +183,7 @@ export default function AccountPage() {
     });
     setAuthSubmitting(false);
 
-    if (!signInErr) {
-      showToast("Account created & signed in!");
-    } else {
+    if (signInErr) {
       setAuthSuccess(
         `Account created for ${cleanEmail}. Sign in right below with your password.`
       );
@@ -237,7 +232,7 @@ export default function AccountPage() {
         pincode: editPincode.trim(),
       });
       await refreshProfile();
-      showToast("Saved shipping profile to DB");
+      showToast("Shipping details saved");
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Could not save profile."

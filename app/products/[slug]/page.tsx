@@ -206,11 +206,14 @@ export default function ProductDetailPage({
               {product.images.map((img, idx) => (
                 <div
                   key={`${img}-${idx}`}
-                  className="aspect-[16/11] w-full shrink-0 snap-center bg-[#111419] sm:aspect-[4/3]"
+                  className="aspect-[16/11] w-full shrink-0 snap-center bg-[#F4F5F7] sm:aspect-[4/3]"
                 >
                   <img
                     src={img}
                     alt={`${product.name} view ${idx + 1}`}
+                    loading={idx === 0 ? "eager" : "lazy"}
+                    decoding="async"
+                    fetchPriority={idx === 0 ? "high" : "auto"}
                     className="h-full w-full object-cover"
                   />
                 </div>

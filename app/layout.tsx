@@ -60,8 +60,16 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const supabaseOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL;
+
   return (
     <html lang="en" className={`${jakarta.variable} ${inter.variable}`}>
+      {supabaseOrigin && (
+        <head>
+          <link rel="preconnect" href={supabaseOrigin} crossOrigin="anonymous" />
+          <link rel="dns-prefetch" href={supabaseOrigin} />
+        </head>
+      )}
       <body className="bg-white text-[#111318] antialiased selection:bg-[#0F294A] selection:text-white">
         <StoreProvider>
           <ServiceWorkerRegistrar />

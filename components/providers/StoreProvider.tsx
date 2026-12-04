@@ -208,7 +208,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!toastMessage) return;
-    const t = setTimeout(() => setToastMessage(null), 3200);
+    const t = setTimeout(() => setToastMessage(null), 2200);
     return () => clearTimeout(t);
   }, [toastMessage]);
 
@@ -321,8 +321,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     setUser(null);
     setProfile(null);
-    showToast("Signed out");
-  }, [showToast]);
+  }, []);
 
   const getAvailableStockForProduct = useCallback(
     (productId: string): number => {
@@ -623,7 +622,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return saved;
       } catch (err) {
         const msg =
-          err instanceof Error ? err.message : "Could not save order to DB.";
+          err instanceof Error ? err.message : "Could not save order.";
         showToast(msg);
         throw err;
       }
@@ -636,10 +635,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       try {
         const updated = await saveProduct(product);
         setProducts(updated);
-        showToast(`Saved to DB: ${product.name}`);
+        showToast(`Saved: ${product.name}`);
       } catch (err) {
         const msg =
-          err instanceof Error ? err.message : "Failed to save product to DB.";
+          err instanceof Error ? err.message : "Failed to save product.";
         showToast(msg);
         throw err;
       }
@@ -652,10 +651,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       try {
         const updated = await deleteProductById(productId);
         setProducts(updated);
-        showToast("Product removed from DB");
+        showToast("Product removed");
       } catch (err) {
         const msg =
-          err instanceof Error ? err.message : "Failed to delete product from DB.";
+          err instanceof Error ? err.message : "Failed to delete product.";
         showToast(msg);
         throw err;
       }
@@ -668,10 +667,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       try {
         const updated = await saveCategory(category);
         setCategories(updated);
-        showToast(`Saved category to DB: ${category.name}`);
+        showToast(`Saved category: ${category.name}`);
       } catch (err) {
         const msg =
-          err instanceof Error ? err.message : "Failed to save category to DB.";
+          err instanceof Error ? err.message : "Failed to save category.";
         showToast(msg);
         throw err;
       }
@@ -684,7 +683,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       try {
         const updated = await deleteCategoryById(categoryId);
         setCategories(updated);
-        showToast("Category removed from DB");
+        showToast("Category removed");
       } catch (err) {
         const msg =
           err instanceof Error ? err.message : "Failed to delete category.";
@@ -946,9 +945,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-16 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full border border-zinc-800 bg-[#111318] px-4 py-2 text-xs font-semibold text-white shadow-xl"
+          className="pointer-events-none fixed bottom-20 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center rounded-xl bg-[#111318]/95 px-4 py-2 text-xs font-medium text-white shadow-lg backdrop-blur-sm md:bottom-6"
         >
-          <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-[#7DD3FC]" />
           <span className="truncate">{toastMessage}</span>
         </div>
       )}

@@ -10,9 +10,10 @@ import { Product } from "@/lib/types";
 interface ProductCardProps {
   product: Product;
   compact?: boolean;
+  priority?: boolean;
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, priority = false }: ProductCardProps) {
   const { addToCart, getInCartQtyForProduct } = useStore();
   const [justAdded, setJustAdded] = useState(false);
 
@@ -48,7 +49,9 @@ export function ProductCard({ product }: ProductCardProps) {
           <img
             src={product.images[0] || "/logo.png"}
             alt={product.name}
-            loading="lazy"
+            loading={priority ? "eager" : "lazy"}
+            decoding="async"
+            fetchPriority={priority ? "high" : "auto"}
             className={`h-full w-full object-cover transition duration-500 ${
               isOutOfStock
                 ? "opacity-55 grayscale"

@@ -403,8 +403,12 @@ export function CatalogBrowser({
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 lg:grid-cols-4 lg:gap-6">
-          {filteredAndSortedProducts.map((product) => (
-            <ProductCard key={product.id} product={product} />
+          {filteredAndSortedProducts.map((product, idx) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              priority={idx < 4}
+            />
           ))}
         </div>
       )}

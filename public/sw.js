@@ -1,7 +1,8 @@
-const CACHE_NAME = "error-auto-v1";
+const CACHE_NAME = "error-auto-v2";
 const PRECACHE_ASSETS = [
   "/",
   "/logo.png",
+  "/hero-storefront.jpg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/icon.svg",
@@ -35,20 +36,24 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  const isSupabaseStorageImage =
+    url.hostname.endsWith(".supabase.co") &&
+    url.pathname.includes("/storage/v1/object/public/");
+  const isLocalStaticAsset =
+    url.origin === self.location.origin &&
+    (url.pathname.startsWith("/products/") ||
+      url.pathname.startsWith("/icons/") ||
+      url.pathname === "/logo.png" ||
+      url.pathname === "/hero-storefront.jpg");
 
-  // Cache-first for static product SVGs and icons
-  if (
-    url.pathname.startsWith("/products/") ||
-    url.pathname.startsWith("/icons/") ||
-    url.pathname === "/logo.png"
-  ) {
+  // Cache-first for immutable product images (Supabase Storage & static assets)
+  if (isSupabaseStorageImage || isLocalStaticAsset) {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;
         return fetch(request)
           .then((response) => {
-            if (response.ok) {
+            if (response.ok || response.type === "opaque") {
               const copy = response.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
             }
@@ -59,6 +64,8 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
+
+  if (url.origin !== self.location.origin) return;
 
   // Network-first for pages and dynamic requests
   event.respondWith(

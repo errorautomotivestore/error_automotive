@@ -791,7 +791,30 @@ export async function syncSeedCatalogToDb(): Promise<{
   };
 }
 
-function compressImageToDataUrl(file: File, maxWidth = 1000, quality = 0.82): Promise<string> {
+async function compressImageForUpload(
+  file: File,
+  maxWidth = 1080,
+  quality = 0.82
+): Promise<{ blob: Blob; ext: string; contentType: string; dataUrl: string }> {
+  const origExt = (file.name.split(".").pop() || "jpg")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+  if (file.type === "image/svg+xml" || origExt === "svg") {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Failed to read SVG"));
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsDataURL(file);
+    });
+    return {
+      blob: file,
+      ext: "svg",
+      contentType: "image/svg+xml",
+      dataUrl,
+    };
+  }
+
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Failed to read file"));
@@ -807,11 +830,30 @@ function compressImageToDataUrl(file: File, maxWidth = 1000, quality = 0.82): Pr
         canvas.height = h;
         const ctx = canvas.getContext("2d");
         if (!ctx) {
-          resolve(String(reader.result));
+          resolve({
+            blob: file,
+            ext: origExt || "jpg",
+            contentType: file.type || "image/jpeg",
+            dataUrl: String(reader.result),
+          });
           return;
         }
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL("image/jpeg", quality));
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        canvas.toBlob(
+          (blob) => {
+            resolve({
+              blob: blob || file,
+              ext: "jpg",
+              contentType: "image/jpeg",
+              dataUrl,
+            });
+          },
+          "image/jpeg",
+          quality
+        );
       };
       img.src = String(reader.result);
     };
@@ -820,13 +862,17 @@ function compressImageToDataUrl(file: File, maxWidth = 1000, quality = 0.82): Pr
 }
 
 export async function uploadProductImage(file: File): Promise<string> {
+  const prepared = await compressImageForUpload(file, 1080, 0.82);
   const supabase = getSupabaseClient();
   if (supabase) {
-    const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const filePath = `products/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const filePath = `products/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${prepared.ext}`;
     const { error } = await supabase.storage
       .from("product-images")
-      .upload(filePath, file, { cacheControl: "3600", upsert: false });
+      .upload(filePath, prepared.blob, {
+        contentType: prepared.contentType,
+        cacheControl: "31536000",
+        upsert: false,
+      });
     if (!error) {
       const { data } = supabase.storage.from("product-images").getPublicUrl(filePath);
       if (data?.publicUrl) {
@@ -834,7 +880,7 @@ export async function uploadProductImage(file: File): Promise<string> {
       }
     }
   }
-  return compressImageToDataUrl(file);
+  return prepared.dataUrl;
 }
 
 export async function fetchOrders(

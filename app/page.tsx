@@ -72,12 +72,12 @@ export default function HomePage() {
           </div>
 
           <div className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory scrollbar-none sm:gap-4">
-            {flashDeals.map((product) => (
+            {flashDeals.map((product, idx) => (
               <div
                 key={product.id}
                 className="w-[46%] min-w-[160px] max-w-[240px] shrink-0 snap-start sm:w-[230px]"
               >
-                <ProductCard product={product} compact />
+                <ProductCard product={product} compact priority={idx < 3} />
               </div>
             ))}
           </div>

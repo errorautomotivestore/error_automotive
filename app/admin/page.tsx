@@ -266,7 +266,6 @@ export default function AdminDashboardPage() {
         setAuthError(error.message);
         return;
       }
-      showToast("Admin session authenticated");
     } else {
       if (adminPassword.length < 6) {
         setAuthSubmitting(false);
