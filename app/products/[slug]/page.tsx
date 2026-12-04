@@ -61,7 +61,7 @@ export default function ProductDetailPage({
 }) {
   const { slug } = use(params);
   const router = useRouter();
-  const { products, addToCart, getInCartQtyForProduct } = useStore();
+  const { products, catalogLoading, addToCart, getInCartQtyForProduct } = useStore();
 
   const product = useMemo(
     () => products.find((p) => p.slug === slug) || null,
@@ -73,6 +73,17 @@ export default function ProductDetailPage({
   const [pincode, setPincode] = useState("");
   const [checkedPincode, setCheckedPincode] = useState("");
   const galleryRef = useRef<HTMLDivElement | null>(null);
+
+  if (!product && catalogLoading) {
+    return (
+      <div className="mx-auto flex max-w-3xl flex-col items-center justify-center px-4 py-20 text-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#0F294A] border-t-transparent" />
+        <p className="mt-3 text-sm font-semibold text-zinc-500">
+          Loading product details...
+        </p>
+      </div>
+    );
+  }
 
   if (!product) {
     return (

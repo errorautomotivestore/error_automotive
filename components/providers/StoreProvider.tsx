@@ -35,12 +35,8 @@ import {
   updateOrderStatus,
   updateOrderTracking,
 } from "@/lib/data-service";
-import { SEED_PRODUCTS } from "@/lib/seed-products";
 import {
   calculateCouponDiscount,
-  DEFAULT_CATEGORIES,
-  DEFAULT_COUPONS,
-  DEFAULT_STORIES,
   formatCouponBenefit,
   formatInr,
   getProductAvailableStock,
@@ -68,6 +64,7 @@ interface StoreContextValue {
   profile: UserProfile | null;
   isAdmin: boolean;
   authLoading: boolean;
+  catalogLoading: boolean;
   categories: CategoryItem[];
   products: Product[];
   stories: StoryHighlight[];
@@ -165,10 +162,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
-  const [products, setProducts] = useState<Product[]>(SEED_PRODUCTS);
-  const [stories, setStories] = useState<StoryHighlight[]>(DEFAULT_STORIES);
-  const [coupons, setCoupons] = useState<Coupon[]>(DEFAULT_COUPONS);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [stories, setStories] = useState<StoryHighlight[]>([]);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -215,17 +213,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [toastMessage]);
 
   const loadSessionAndCatalog = useCallback(async (activeUser: User | null) => {
-    const [loadedCategories, loadedProducts, loadedStories, loadedCoupons] =
-      await Promise.all([
-        fetchCategories(),
-        fetchProducts(),
-        fetchStories(),
-        fetchCoupons(),
-      ]);
-    setCategories(loadedCategories);
-    setProducts(loadedProducts);
-    setStories(loadedStories);
-    setCoupons(loadedCoupons);
+    try {
+      const [loadedCategories, loadedProducts, loadedStories, loadedCoupons] =
+        await Promise.all([
+          fetchCategories(),
+          fetchProducts(),
+          fetchStories(),
+          fetchCoupons(),
+        ]);
+      setCategories(loadedCategories);
+      setProducts(loadedProducts);
+      setStories(loadedStories);
+      setCoupons(loadedCoupons);
+    } finally {
+      setCatalogLoading(false);
+    }
 
     if (activeUser) {
       const prof = await fetchUserProfile(activeUser.id);
@@ -870,6 +872,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         profile,
         isAdmin,
         authLoading,
+        catalogLoading,
         categories,
         products,
         stories,

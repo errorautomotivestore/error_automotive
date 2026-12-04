@@ -19,52 +19,78 @@ import {
 } from "./types";
 
 const PRODUCTS_STORAGE_KEY = "error_auto_products_v4";
+const PRODUCTS_EMPTY_MARKER = "error_auto_products_cleared_v1";
 const CATEGORIES_STORAGE_KEY = "error_auto_categories_v1";
+const CATEGORIES_EMPTY_MARKER = "error_auto_categories_cleared_v1";
 const ORDERS_STORAGE_KEY = "error_auto_orders_v3";
 const STORIES_STORAGE_KEY = "error_auto_stories_v2";
 const STORIES_EMPTY_MARKER = "error_auto_stories_cleared_v1";
 const COUPONS_STORAGE_KEY = "error_auto_coupons_v1";
 const COUPONS_EMPTY_MARKER = "error_auto_coupons_cleared_v1";
 
-function markStoriesCleared(cleared: boolean) {
+function setClearedMarker(markerKey: string, cleared: boolean) {
   if (typeof window === "undefined") return;
   try {
     if (cleared) {
-      window.localStorage.setItem(STORIES_EMPTY_MARKER, "1");
+      window.localStorage.setItem(markerKey, "1");
     } else {
-      window.localStorage.removeItem(STORIES_EMPTY_MARKER);
+      window.localStorage.removeItem(markerKey);
     }
   } catch {
     // Ignore storage errors
   }
+}
+
+function readLocalCollection<T>(
+  storageKey: string,
+  emptyMarker: string,
+  offlineDefaults: T[]
+): T[] {
+  const hasSupabase = Boolean(getSupabaseClient());
+  if (typeof window === "undefined") {
+    return hasSupabase ? [] : offlineDefaults;
+  }
+  try {
+    if (window.localStorage.getItem(emptyMarker) === "1") {
+      return [];
+    }
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) {
+      if (hasSupabase) return [];
+      window.localStorage.setItem(storageKey, JSON.stringify(offlineDefaults));
+      return offlineDefaults;
+    }
+    const parsed = JSON.parse(raw) as T[];
+    return Array.isArray(parsed) ? parsed : hasSupabase ? [] : offlineDefaults;
+  } catch {
+    return hasSupabase ? [] : offlineDefaults;
+  }
+}
+
+function writeLocalCollection<T>(
+  storageKey: string,
+  emptyMarker: string,
+  items: T[]
+) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(items));
+    setClearedMarker(emptyMarker, items.length === 0);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function markStoriesCleared(cleared: boolean) {
+  setClearedMarker(STORIES_EMPTY_MARKER, cleared);
 }
 
 function readLocalStories(): StoryHighlight[] {
-  if (typeof window === "undefined") return DEFAULT_STORIES;
-  try {
-    if (window.localStorage.getItem(STORIES_EMPTY_MARKER) === "1") {
-      return [];
-    }
-    const raw = window.localStorage.getItem(STORIES_STORAGE_KEY);
-    if (!raw) {
-      window.localStorage.setItem(STORIES_STORAGE_KEY, JSON.stringify(DEFAULT_STORIES));
-      return DEFAULT_STORIES;
-    }
-    const parsed = JSON.parse(raw) as StoryHighlight[];
-    return Array.isArray(parsed) ? parsed : DEFAULT_STORIES;
-  } catch {
-    return DEFAULT_STORIES;
-  }
+  return readLocalCollection(STORIES_STORAGE_KEY, STORIES_EMPTY_MARKER, DEFAULT_STORIES);
 }
 
 function writeLocalStories(stories: StoryHighlight[]) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(STORIES_STORAGE_KEY, JSON.stringify(stories));
-    markStoriesCleared(stories.length === 0);
-  } catch {
-    // Ignore storage errors
-  }
+  writeLocalCollection(STORIES_STORAGE_KEY, STORIES_EMPTY_MARKER, stories);
 }
 
 export async function fetchStories(): Promise<StoryHighlight[]> {
@@ -77,18 +103,9 @@ export async function fetchStories(): Promise<StoryHighlight[]> {
       .order("created_at", { ascending: false });
 
     if (!error && data) {
-      if (data.length > 0) {
-        const mapped = (data as DbStoryRow[]).map(mapRowToStory);
-        writeLocalStories(mapped);
-        return mapped;
-      }
-      // If DB has 0 rows: check whether Admin intentionally deleted all rows
-      if (
-        typeof window !== "undefined" &&
-        window.localStorage.getItem(STORIES_EMPTY_MARKER) === "1"
-      ) {
-        return [];
-      }
+      const mapped = (data as DbStoryRow[]).map(mapRowToStory);
+      writeLocalStories(mapped);
+      return mapped;
     }
   }
   return readLocalStories();
@@ -453,51 +470,27 @@ function mapRowToProfile(row: DbProfileRow): UserProfile {
 }
 
 function readLocalCategories(): CategoryItem[] {
-  if (typeof window === "undefined") return DEFAULT_CATEGORIES;
-  try {
-    const raw = window.localStorage.getItem(CATEGORIES_STORAGE_KEY);
-    if (!raw) {
-      window.localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(DEFAULT_CATEGORIES));
-      return DEFAULT_CATEGORIES;
-    }
-    const parsed = JSON.parse(raw) as CategoryItem[];
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_CATEGORIES;
-  } catch {
-    return DEFAULT_CATEGORIES;
-  }
+  return readLocalCollection(
+    CATEGORIES_STORAGE_KEY,
+    CATEGORIES_EMPTY_MARKER,
+    DEFAULT_CATEGORIES
+  );
 }
 
 function writeLocalCategories(categories: CategoryItem[]) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(categories));
-  } catch {
-    // Ignore storage quota errors
-  }
+  writeLocalCollection(CATEGORIES_STORAGE_KEY, CATEGORIES_EMPTY_MARKER, categories);
 }
 
 function readLocalProducts(): Product[] {
-  if (typeof window === "undefined") return SEED_PRODUCTS;
-  try {
-    const raw = window.localStorage.getItem(PRODUCTS_STORAGE_KEY);
-    if (!raw) {
-      window.localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(SEED_PRODUCTS));
-      return SEED_PRODUCTS;
-    }
-    const parsed = JSON.parse(raw) as Product[];
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : SEED_PRODUCTS;
-  } catch {
-    return SEED_PRODUCTS;
-  }
+  return readLocalCollection(
+    PRODUCTS_STORAGE_KEY,
+    PRODUCTS_EMPTY_MARKER,
+    SEED_PRODUCTS
+  );
 }
 
 function writeLocalProducts(products: Product[]) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(products));
-  } catch {
-    // Ignore storage quota errors
-  }
+  writeLocalCollection(PRODUCTS_STORAGE_KEY, PRODUCTS_EMPTY_MARKER, products);
 }
 
 function readLocalOrders(): Order[] {
@@ -579,7 +572,7 @@ export async function fetchCategories(): Promise<CategoryItem[]> {
       .from("categories")
       .select("*")
       .order("created_at", { ascending: true });
-    if (!error && data && data.length > 0) {
+    if (!error && data) {
       const mapped = (data as DbCategoryRow[]).map(mapRowToCategory);
       writeLocalCategories(mapped);
       return mapped;
@@ -612,10 +605,14 @@ export async function saveCategory(category: CategoryItem): Promise<CategoryItem
     }
 
     const saved = mapRowToCategory(data as DbCategoryRow);
-    const current = await fetchCategories();
-    const next = current.some((c) => c.slug === saved.slug)
-      ? current.map((c) => (c.slug === saved.slug ? saved : c))
-      : [...current, saved];
+    const { data: allRows } = await supabase
+      .from("categories")
+      .select("*")
+      .order("created_at", { ascending: true });
+    const next =
+      allRows && allRows.length > 0
+        ? (allRows as DbCategoryRow[]).map(mapRowToCategory)
+        : [saved];
     writeLocalCategories(next);
     return next;
   }
@@ -635,17 +632,26 @@ export async function deleteCategoryById(categoryId: string): Promise<CategoryIt
   const target = current.find((c) => c.id === categoryId);
 
   const supabase = getSupabaseClient();
-  if (supabase && target) {
-    const { error } = await supabase.from("categories").delete().eq("slug", target.slug);
-    if (error) {
-      throw new Error(error.message);
+  if (supabase) {
+    if (isUuid(categoryId)) {
+      const { error } = await supabase.from("categories").delete().eq("id", categoryId);
+      if (error) throw new Error(error.message);
+    } else if (target) {
+      const { error } = await supabase.from("categories").delete().eq("slug", target.slug);
+      if (error) throw new Error(error.message);
     }
+    const { data: remaining } = await supabase
+      .from("categories")
+      .select("*")
+      .order("created_at", { ascending: true });
+    const mapped = ((remaining || []) as DbCategoryRow[]).map(mapRowToCategory);
+    writeLocalCategories(mapped);
+    return mapped;
   }
 
   const updated = current.filter((c) => c.id !== categoryId);
-  const next = updated.length > 0 ? updated : DEFAULT_CATEGORIES;
-  writeLocalCategories(next);
-  return next;
+  writeLocalCategories(updated);
+  return updated;
 }
 
 export async function fetchProducts(): Promise<Product[]> {
@@ -655,7 +661,7 @@ export async function fetchProducts(): Promise<Product[]> {
       .from("products")
       .select("*")
       .order("created_at", { ascending: false });
-    if (!error && data && data.length > 0) {
+    if (!error && data) {
       const mapped = (data as DbProductRow[]).map(mapRowToProduct);
       writeLocalProducts(mapped);
       return mapped;
@@ -678,14 +684,14 @@ export async function saveProduct(product: Product): Promise<Product[]> {
     }
 
     const saved = mapRowToProduct(data as DbProductRow);
-    const current = readLocalProducts();
-    const existsIndex = current.findIndex(
-      (p) => p.id === product.id || p.slug === saved.slug || p.id === saved.id
-    );
+    const { data: allRows } = await supabase
+      .from("products")
+      .select("*")
+      .order("created_at", { ascending: false });
     const updatedList =
-      existsIndex >= 0
-        ? current.map((p, i) => (i === existsIndex ? saved : p))
-        : [saved, ...current];
+      allRows && allRows.length > 0
+        ? (allRows as DbProductRow[]).map(mapRowToProduct)
+        : [saved];
     writeLocalProducts(updatedList);
     return updatedList;
   }
@@ -705,14 +711,21 @@ export async function deleteProductById(productId: string): Promise<Product[]> {
   const target = current.find((p) => p.id === productId);
 
   const supabase = getSupabaseClient();
-  if (supabase && target) {
-    const query = isUuid(target.id)
-      ? supabase.from("products").delete().eq("id", target.id)
-      : supabase.from("products").delete().eq("slug", target.slug);
-    const { error } = await query;
-    if (error) {
-      throw new Error(error.message);
+  if (supabase) {
+    if (isUuid(productId)) {
+      const { error } = await supabase.from("products").delete().eq("id", productId);
+      if (error) throw new Error(error.message);
+    } else if (target) {
+      const { error } = await supabase.from("products").delete().eq("slug", target.slug);
+      if (error) throw new Error(error.message);
     }
+    const { data: remaining } = await supabase
+      .from("products")
+      .select("*")
+      .order("created_at", { ascending: false });
+    const mapped = ((remaining || []) as DbProductRow[]).map(mapRowToProduct);
+    writeLocalProducts(mapped);
+    return mapped;
   }
 
   const updatedList = current.filter((p) => p.id !== productId);
@@ -1108,47 +1121,15 @@ function mapRowToCoupon(row: DbCouponRow): Coupon {
 }
 
 function markCouponsCleared(cleared: boolean) {
-  if (typeof window === "undefined") return;
-  try {
-    if (cleared) {
-      window.localStorage.setItem(COUPONS_EMPTY_MARKER, "1");
-    } else {
-      window.localStorage.removeItem(COUPONS_EMPTY_MARKER);
-    }
-  } catch {
-    // Ignore storage errors
-  }
+  setClearedMarker(COUPONS_EMPTY_MARKER, cleared);
 }
 
 function readLocalCoupons(): Coupon[] {
-  if (typeof window === "undefined") return DEFAULT_COUPONS;
-  try {
-    if (window.localStorage.getItem(COUPONS_EMPTY_MARKER) === "1") {
-      return [];
-    }
-    const raw = window.localStorage.getItem(COUPONS_STORAGE_KEY);
-    if (!raw) {
-      window.localStorage.setItem(
-        COUPONS_STORAGE_KEY,
-        JSON.stringify(DEFAULT_COUPONS)
-      );
-      return DEFAULT_COUPONS;
-    }
-    const parsed = JSON.parse(raw) as Coupon[];
-    return Array.isArray(parsed) ? parsed : DEFAULT_COUPONS;
-  } catch {
-    return DEFAULT_COUPONS;
-  }
+  return readLocalCollection(COUPONS_STORAGE_KEY, COUPONS_EMPTY_MARKER, DEFAULT_COUPONS);
 }
 
 function writeLocalCoupons(coupons: Coupon[]) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(coupons));
-    markCouponsCleared(coupons.length === 0);
-  } catch {
-    // Ignore storage errors
-  }
+  writeLocalCollection(COUPONS_STORAGE_KEY, COUPONS_EMPTY_MARKER, coupons);
 }
 
 export async function fetchCoupons(): Promise<Coupon[]> {
@@ -1161,17 +1142,9 @@ export async function fetchCoupons(): Promise<Coupon[]> {
       .order("created_at", { ascending: false });
 
     if (!error && data) {
-      if (data.length > 0) {
-        const mapped = (data as DbCouponRow[]).map(mapRowToCoupon);
-        writeLocalCoupons(mapped);
-        return mapped;
-      }
-      if (
-        typeof window !== "undefined" &&
-        window.localStorage.getItem(COUPONS_EMPTY_MARKER) === "1"
-      ) {
-        return [];
-      }
+      const mapped = (data as DbCouponRow[]).map(mapRowToCoupon);
+      writeLocalCoupons(mapped);
+      return mapped;
     }
   }
   return readLocalCoupons();

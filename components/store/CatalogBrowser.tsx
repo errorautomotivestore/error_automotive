@@ -2,10 +2,10 @@
 
 import React, { useEffect, useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowUpDown, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUpDown, MessageCircle, Package, SlidersHorizontal, X } from "lucide-react";
 import { useStore } from "@/components/providers/StoreProvider";
 import { ProductCard } from "@/components/store/ProductCard";
-import { formatInr } from "@/lib/store-config";
+import { buildWhatsAppUrl, formatInr, storeConfig } from "@/lib/store-config";
 import { SortOption } from "@/lib/types";
 
 interface CatalogBrowserProps {
@@ -31,6 +31,7 @@ export function CatalogBrowser({
   const {
     categories,
     products,
+    catalogLoading,
     searchQuery,
     selectedCategorySlug,
     sortBy,
@@ -343,7 +344,43 @@ export function CatalogBrowser({
       )}
 
       {/* Product Grid */}
-      {filteredAndSortedProducts.length === 0 ? (
+      {catalogLoading && products.length === 0 ? (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 lg:grid-cols-4 lg:gap-6">
+          {[0, 1, 2, 3].map((slot) => (
+            <div
+              key={slot}
+              className="aspect-[4/5] animate-pulse rounded-2xl border border-[#ECEDEF] bg-white p-3"
+            >
+              <div className="h-[64%] w-full rounded-xl bg-[#F4F5F7]" />
+              <div className="mt-3 h-3 w-3/4 rounded bg-[#F4F5F7]" />
+              <div className="mt-2 h-3 w-1/2 rounded bg-[#F4F5F7]" />
+            </div>
+          ))}
+        </div>
+      ) : products.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-[#ECEDEF] bg-white px-4 py-14 text-center">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#F4F5F7] text-[#0F294A]">
+            <Package className="h-6 w-6" />
+          </div>
+          <p className="font-display text-base font-bold text-[#111318]">
+            New drops &amp; catalog coming soon
+          </p>
+          <p className="mt-1 max-w-md text-xs text-zinc-500">
+            We are stocking fresh street &amp; performance upgrades right now. Message us directly on WhatsApp for enquiries or bookings.
+          </p>
+          <a
+            href={buildWhatsAppUrl(
+              `Hi ${storeConfig.brandName}, I would like to enquire about available mods & parts.`
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-5 text-xs font-bold text-white hover:bg-emerald-700"
+          >
+            <MessageCircle className="h-4 w-4" />
+            <span>Chat on WhatsApp</span>
+          </a>
+        </div>
+      ) : filteredAndSortedProducts.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-[#ECEDEF] bg-white px-4 py-14 text-center">
           <p className="font-display text-base font-bold text-[#111318]">
             No products matched your filter

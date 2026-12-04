@@ -146,7 +146,7 @@ export default function AdminDashboardPage() {
   const [cName, setCName] = useState("");
   const [cShortName, setCShortName] = useState("");
   const [cDescription, setCDescription] = useState("");
-  const [cImage, setCImage] = useState("/products/splitter.jpg");
+  const [cImage, setCImage] = useState("");
   const [uploadingCatImage, setUploadingCatImage] = useState(false);
   const [savingCat, setSavingCat] = useState(false);
   const catFileRef = useRef<HTMLInputElement | null>(null);
@@ -157,7 +157,7 @@ export default function AdminDashboardPage() {
   const [sTitle, setSTitle] = useState("");
   const [sBadge, setSBadge] = useState("FLASH OFFER");
   const [sOfferText, setSOfferText] = useState("");
-  const [sImage, setSImage] = useState("/products/splitter.jpg");
+  const [sImage, setSImage] = useState("");
   const [sCtaLabel, setSCtaLabel] = useState("Shop Now");
   const [sCtaHref, setSCtaHref] = useState("/products");
   const [sActive, setSActive] = useState(true);
@@ -303,7 +303,7 @@ export default function AdminDashboardPage() {
     setEditingProductId(null);
     setPName("");
     setPSku(`ERR-${Math.floor(1000 + Math.random() * 9000)}`);
-    setPCategorySlug(defaultCat?.slug || "body-kits-exterior");
+    setPCategorySlug(defaultCat?.slug || "general");
     setPMrp("4999");
     setPSalePrice("3299");
     setPDescription(
@@ -366,7 +366,7 @@ export default function AdminDashboardPage() {
       const finalImages =
         pImages.length > 0
           ? pImages
-          : [chosenCat?.image || "/products/splitter.jpg"];
+          : [chosenCat?.image || "/logo.png"];
 
       const parsedVariants = pVariantsText
         .split(",")
@@ -392,8 +392,8 @@ export default function AdminDashboardPage() {
         slug: existing?.slug || slugifyText(pName),
         sku: pSku.trim() || `ERR-${Date.now().toString().slice(-4)}`,
         name: pName.trim(),
-        category: chosenCat?.name || "Performance Mods",
-        categorySlug: chosenCat?.slug || "body-kits-exterior",
+        category: chosenCat?.name || "General",
+        categorySlug: chosenCat?.slug || pCategorySlug || "general",
         description:
           pDescription.trim() || "Performance & street styling accessory.",
         mrpInr: Math.max(mrpNum, saleNum),
@@ -433,7 +433,7 @@ export default function AdminDashboardPage() {
     setCName("");
     setCShortName("");
     setCDescription("");
-    setCImage("/products/splitter.jpg");
+    setCImage("");
     setCatEditorOpen(true);
   };
 
@@ -473,7 +473,7 @@ export default function AdminDashboardPage() {
         name: cName.trim(),
         shortName: (cShortName.trim() || cName.trim()).slice(0, 22),
         description: cDescription.trim() || `${cName.trim()} accessories`,
-        image: cImage.trim() || "/products/splitter.jpg",
+        image: cImage.trim() || "/logo.png",
       };
       await upsertCategory(item);
       setCatEditorOpen(false);
@@ -488,7 +488,7 @@ export default function AdminDashboardPage() {
     setSTitle("");
     setSBadge("FLASH OFFER");
     setSOfferText("");
-    setSImage(products[0]?.images[0] || "/products/splitter.jpg");
+    setSImage(products[0]?.images[0] || "");
     setSCtaLabel("Shop Now");
     setSCtaHref(products[0] ? `/products/${products[0].slug}` : "/products");
     setSActive(true);
@@ -533,7 +533,7 @@ export default function AdminDashboardPage() {
         title: sTitle.trim(),
         badge: sBadge.trim() || "OFFER",
         offerText: sOfferText.trim(),
-        image: sImage.trim() || "/products/splitter.jpg",
+        image: sImage.trim() || "/logo.png",
         ctaLabel: sCtaLabel.trim() || "Shop Now",
         ctaHref: sCtaHref.trim() || "/products",
         active: sActive,
@@ -1534,50 +1534,64 @@ export default function AdminDashboardPage() {
       {/* ========================================================= */}
       {/* TAB 4: CATEGORIES                                         */}
       {/* ========================================================= */}
-      {activeTab === "categories" && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {categories.map((cat) => {
-            const count = products.filter(
-              (p) => p.categorySlug === cat.slug
-            ).length;
-            return (
-              <div
-                key={cat.id}
-                className="flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-[#ECEDEF] bg-white p-3.5"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <img
-                    src={cat.image}
-                    alt={cat.name}
-                    className="h-14 w-14 shrink-0 rounded-xl bg-[#F4F5F7] object-cover"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-1 font-display text-sm font-bold text-[#111318]">
-                      {cat.name}
-                    </p>
-                    <p className="line-clamp-1 text-xs text-zinc-500">
-                      {cat.description}
-                    </p>
-                    <p className="truncate text-[11px] font-semibold text-[#0F294A]">
-                      {count} products &bull; /{cat.slug}
-                    </p>
+      {activeTab === "categories" &&
+        (categories.length === 0 ? (
+          <div className="rounded-2xl border border-[#ECEDEF] bg-white p-10 text-center">
+            <p className="text-sm font-bold text-[#111318]">
+              No Categories added yet
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Create your own store categories or use Sync Defaults to load starter categories.
+            </p>
+            <button
+              type="button"
+              onClick={openNewCategory}
+              className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 text-xs font-bold text-white"
+            >
+              <Plus className="h-4 w-4" /> Add First Category
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {categories.map((cat) => {
+              const count = products.filter(
+                (p) => p.categorySlug === cat.slug
+              ).length;
+              return (
+                <div
+                  key={cat.id}
+                  className="flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-[#ECEDEF] bg-white p-3.5"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <img
+                      src={cat.image}
+                      alt={cat.name}
+                      className="h-14 w-14 shrink-0 rounded-xl bg-[#F4F5F7] object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-1 font-display text-sm font-bold text-[#111318]">
+                        {cat.name}
+                      </p>
+                      <p className="line-clamp-1 text-xs text-zinc-500">
+                        {cat.description}
+                      </p>
+                      <p className="truncate text-[11px] font-semibold text-[#0F294A]">
+                        {count} products &bull; /{cat.slug}
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                <div className="grid grid-cols-2 gap-2 border-t border-[#ECEDEF] pt-2.5">
-                  <button
-                    type="button"
-                    onClick={() => openEditCategory(cat)}
-                    className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#F4F5F7] px-3 text-xs font-bold text-[#111318] transition hover:bg-zinc-200 ${
-                      categories.length <= 1 ? "col-span-2" : ""
-                    }`}
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    <span>Edit</span>
-                  </button>
+                  <div className="grid grid-cols-2 gap-2 border-t border-[#ECEDEF] pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditCategory(cat)}
+                      className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#F4F5F7] px-3 text-xs font-bold text-[#111318] transition hover:bg-zinc-200"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      <span>Edit</span>
+                    </button>
 
-                  {categories.length > 1 &&
-                    (confirmDeleteCatId === cat.id ? (
+                    {confirmDeleteCatId === cat.id ? (
                       <button
                         type="button"
                         onClick={async () => {
@@ -1597,13 +1611,13 @@ export default function AdminDashboardPage() {
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>Delete</span>
                       </button>
-                    ))}
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        ))}
 
       {/* ========================================================= */}
       {/* TAB 5: COUPON CODES & FIRST-ORDER OFFERS                  */}
@@ -1912,6 +1926,9 @@ export default function AdminDashboardPage() {
                   onChange={(e) => setPCategorySlug(e.target.value)}
                   className="min-h-[42px] w-full rounded-xl border border-[#ECEDEF] bg-[#F4F5F7] px-3 text-base text-[#111318] focus:border-[#0F294A] focus:bg-white focus:outline-none"
                 >
+                  {categories.length === 0 && (
+                    <option value="general">General</option>
+                  )}
                   {categories.map((c) => (
                     <option key={c.id} value={c.slug}>
                       {c.name}
